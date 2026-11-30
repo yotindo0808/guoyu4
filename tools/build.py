@@ -25,7 +25,7 @@ IANSUI = os.path.join(FONTS, "Iansui_400Regular.ttf")
 BPMF = os.path.join(FONTS, "BpmfIansui_400Regular.ttf")
 DIST = ROOT   # GitHub Pages 直接從儲存庫根目錄發布
 OUT = os.path.join(DIST, "t") if TEST else DIST
-LESSON_IDS = ["8"]
+LESSON_IDS = ["8", "9"]
 IVSR = re.compile("[\U000E0100-\U000E01EF]")
 
 def load_py(path, name):

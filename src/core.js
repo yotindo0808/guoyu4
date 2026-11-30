@@ -1240,7 +1240,7 @@ function handoutHTML(o) {
   const cardsH = L.cards.map((c, i) => {
     const words = c.words.map(w => `<span class="wc">${w.zy.map(x => `<b>${x.c}</b>${zbHTML(x.z, o.zy)}`).join("")}</span>`).join("");
     const sents = c.sents.map((x, k) => `<p>${k + 1}. ${x.parts.map(p => typeof p === "number" ? `<span class="bl" style="width:${Math.max(4, x.ans.length + 1)}em"></span>` : p).join("").replace(/(<span class="bl"[^>]*><\/span>)([，。、！？；：」』）]+)/g, '<span style="white-space:nowrap">$1$2</span>')}</p>`).join("");
-    return `<section class="cd"><div class="top"><div class="lf"><div class="r"><img src="${c.img}" alt="${c.c}">${zbHTML(c.cz, o.zy)}</div><div class="rb"><span class="bx">${o.rad ? c.radb : ""}</span>部</div></div><div class="ws">${words}</div></div><div class="ss">${sents}</div></section>`;
+    return `<section class="cd"><div class="top"><div class="lf"><div class="r">${c.img ? `<img src="${c.img}" alt="${c.c}">` : `<span class="cglyph nozy">${c.c}</span>`}${zbHTML(c.cz, o.zy)}</div><div class="rb"><span class="bx">${o.rad ? c.radb : ""}</span>部</div></div><div class="ws">${words}</div></div><div class="ss">${sents}</div></section>`;
   }).join("");
   return `<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>${lesson} 生字講義</title><style>
 ${fonts}
