@@ -1990,7 +1990,7 @@ const VIEWS = {
   review() {
     const T = tier();
     if (T === "base") {
-      const s = L.rvb.map((x, i) => x.pics ? listenSlide(x.say, x.pics, 0, `綜合練習${i + 1}`, { html: y => pic(y[1], y[0]), cls: "lpic", stem: el("div", { class: "stem" }, x.q) }) : listenSlide(x.say, x.opts, 0, `綜合練習${i + 1}`, { cls: "bigc", stem: el("div", { class: "stem" }, mk(x.q)) }));
+      const s = L.rvb.map((x, i) => x.pics ? picSlide(x.q, x.pics, 0, `綜合練習${i + 1}`, { auto: true }) : listenSlide(x.say, x.opts, 0, `綜合練習${i + 1}`, { cls: "bigc", stem: el("div", { class: "stem" }, mk(x.q)) }));
       return deck([{ name: "聽題點選", hint: "聽題目，按出答案。", slides: s }, { name: "完成", slides: [finishSlide()] }], { submit: true });
     }
     /* 照試卷原題出題，依大題分節 */
