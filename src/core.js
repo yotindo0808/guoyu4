@@ -1724,7 +1724,7 @@ const curGroup = () => (TD.me.groups || []).find(g => g.code === TD.gsel);
 /* 學生平板上的「老師」入口：輸入任何一位老師的帳號密碼，解除學生模式 */
 function teacherUnlockBtn() {
   if (!LOCK || $("#tunlock")) return;
-  const b = el("button", { type: "button", id: "tunlock", title: "老師用：解除學生模式" }, "老師"); document.body.append(b);
+  const b = el("button", { type: "button", id: "tunlock", title: "老師用：輸入老師帳號密碼或課文密碼，解除學生模式" }, "🔑 老師"); document.body.append(b);
   b.onclick = () => {
     const box = $("#rbox"); box.className = "box sub"; box.innerHTML = "";
     const a = inp("老師帳號", "text", "username"), p = inp("密碼", "password", "current-password");
@@ -1732,13 +1732,14 @@ function teacherUnlockBtn() {
     const msg = el("p", { class: "hint", role: "status" });
     cc.onclick = () => $("#result").classList.remove("show");
     const run = async () => {
-      if (!a.value.trim() || !p.value) { msg.textContent = "請輸入帳號和密碼。"; return; }
+      if (!p.value) { msg.textContent = "請輸入密碼。"; return; }
       go.disabled = true; msg.textContent = "確認中……";
-      try { await doLogin(a.value, p.value); location.replace(location.pathname + "?t" + location.hash); }
-      catch (e) { msg.textContent = e && e.ok === false ? errMsg(e) : (e && e.kind ? apiErr(e) : "帳號或密碼不對。"); go.disabled = false; }
+      /* 帳號空著：當作課文密碼，能打開加密課文就算通過 */
+      try { if (a.value.trim()) await doLogin(a.value, p.value); else { try { await openWithKey(await deriveKey(p.value)); } catch (e2) { throw { pw: 1 }; } } location.replace(location.pathname + "?t" + location.hash); }
+      catch (e) { msg.textContent = e && e.pw ? "課文密碼不對，請再試一次。" : e && e.ok === false ? errMsg(e) : (e && e.kind ? apiErr(e) : "帳號或密碼不對。"); go.disabled = false; }
     };
     go.onclick = run; p.onkeydown = e => { if (e.key === "Enter") run(); };
-    box.append(el("h2", { id: "rtitle", style: "margin:0 0 6px;color:var(--accent)" }, "老師解鎖"), el("p", { style: "margin:0 0 8px" }, "這台裝置目前是學生模式。輸入老師的帳號和密碼，就能恢復投影上課與教師管理。"),
+    box.append(el("h2", { id: "rtitle", style: "margin:0 0 6px;color:var(--accent)" }, "老師解鎖"), el("p", { style: "margin:0 0 8px" }, "這台裝置目前是學生模式。輸入老師的帳號和密碼，就能恢復投影上課與教師管理。<br>沒有註冊帳號的話，帳號空著，密碼欄輸入課文密碼。"),
       el("div", { class: "srow" }, ""), el("div", { class: "srow" }, "")); const rs = box.querySelectorAll(".srow"); rs[0].append(a); rs[1].append(p);
     const bt = el("div", { class: "dbtns" }); bt.append(go, cc); box.append(bt, msg); $("#result").classList.add("show"); setTimeout(() => a.focus(), 50);
   };

@@ -195,8 +195,9 @@ nav.tabs a.today[aria-current="page"] { color: var(--accent); }
 html.proj .ref { background: #fbf3e2; color: #26302e; }
 textarea { color: #26302e; }
 html.proj .ttable tr.low td { background: #4a2f2a; }
-#tunlock { position: fixed; left: 6px; bottom: 6px; z-index: 61; font-family: var(--ui); font-size: 12px; color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 2px 6px; opacity: .45; }
-#tunlock:hover, #tunlock:focus { opacity: 1; border-color: var(--line); }
+/* 學生模式的「老師」按鈕：放在上方標題列中間，名字視窗開著時也按得到 */
+#tunlock { position: fixed; left: 50%; top: 7px; transform: translateX(-50%); z-index: 61; font-family: var(--ui); font-size: 14px; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.6); border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+#tunlock:hover, #tunlock:focus { background: rgba(255,255,255,.25); border-color: #fff; }
 /* 學生第一次打開：先輸入名字 */
 #namegate { position: fixed; inset: 0; z-index: 60; background: rgba(20,30,28,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 #namegate .ng { background: var(--paper); color: var(--ink); border-radius: 20px; padding: 26px 28px; width: min(480px, 100%); text-align: center; font-family: var(--ui); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
