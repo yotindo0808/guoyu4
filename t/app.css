@@ -1,7 +1,7 @@
 
 /* 版面構想：上方一列工具（課次、分頁、模式、注音、字級），下方一次只顯示一張卡片，用按鈕或左右鍵切換，盡量不必上下滑動 */
 /* 全站芫荽體：介面文字另存一份小字型；各課的芫荽體（--lf）與注音芫荽體（--zf）依課次子集，進入哪一課才載入 */
-@font-face { font-family: "IansuiUI"; src: url(fonts/ui.woff2?v=e95fb6a3) format("woff2"); font-display: block; }
+@font-face { font-family: "IansuiUI"; src: url(fonts/ui.woff2?v=640e0c29) format("woff2"); font-display: block; }
 :root {
   --bg: #f4f1ea;            /* 米白紙色 */
   --paper: #fffdf8;
@@ -1396,6 +1396,13 @@ html.proj .cslide.teach .cimg .row img { width: 6.5em; }
 .cimg .cpic svg, .cimg .cpic img { width: 100%; height: auto; display: block; border-radius: 8px; }
 .cimg .cpic .cpcap { font-size: 1.5em; color: #333; line-height: 1.2; }
 .cimg .cpic .cpcap .kw { color: #e07a00; }
+
+/* ── 學生生字練習（比照三年級）：寫寫看的彩色範字、注音鍵字級、自己造詞手寫格 ── */
+.model.mcolor { width: auto; height: auto; padding: 6px; border-style: solid; }
+.model.mcolor img { display: block; width: clamp(150px, 30vh, 240px); height: clamp(150px, 30vh, 240px); object-fit: contain; }
+.cp2 .zk { font-size: calc(var(--kh, 56px) * .58); }
+.cp2 .ztones .zk { font-size: calc(var(--kh, 56px) * .62); }
+.zcr .hwcv canvas { width: clamp(120px, calc(100vh - 440px), 220px); height: clamp(120px, calc(100vh - 440px), 220px); }
 
 
 .lockp{display:block;padding:14px 18px;border:2px dashed #c9b28a;border-radius:12px;background:#fffaf0;color:#6b5a3a;line-height:1.8}

@@ -1396,3 +1396,10 @@ html.proj .cslide.teach .cimg .row img { width: 6.5em; }
 .cimg .cpic svg, .cimg .cpic img { width: 100%; height: auto; display: block; border-radius: 8px; }
 .cimg .cpic .cpcap { font-size: 1.5em; color: #333; line-height: 1.2; }
 .cimg .cpic .cpcap .kw { color: #e07a00; }
+
+/* ── 學生生字練習（比照三年級）：寫寫看的彩色範字、注音鍵字級、自己造詞手寫格 ── */
+.model.mcolor { width: auto; height: auto; padding: 6px; border-style: solid; }
+.model.mcolor img { display: block; width: clamp(150px, 30vh, 240px); height: clamp(150px, 30vh, 240px); object-fit: contain; }
+.cp2 .zk { font-size: calc(var(--kh, 56px) * .58); }
+.cp2 .ztones .zk { font-size: calc(var(--kh, 56px) * .62); }
+.zcr .hwcv canvas { width: clamp(120px, calc(100vh - 440px), 220px); height: clamp(120px, calc(100vh - 440px), 220px); }

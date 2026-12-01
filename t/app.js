@@ -66,6 +66,8 @@ function logAns(q, ok, val) {
   const e = r[q.id] || (r[q.id] = { label: q.label, tries: 0, first: null, last: "", sec: curSec() });
   e.tries++; if (e.first === null) e.first = ok; e.last = val; e.done = e.done || ok; beep(ok);
 }
+/* 用了提示：這題還沒作答過，就記成「不󠇡是第一次答對」，集花時不󠇡算 */
+function logHint(q) { if (proj()) return; const r = REC[recKey()] || (REC[recKey()] = {}); const e = r[q.id] || (r[q.id] = { label: q.label, tries: 0, first: null, last: "", sec: curSec() }); if (e.first === null) e.first = false; e.hint = true; }
 function logText(q, val) { if (proj()) return; const r = REC[recKey()] || (REC[recKey()] = {}); r[q.id] = { label: q.label, text: val, sec: curSec() }; }
 /* 目前所在的小節名稱（向度） */
 function curSec() { try { const p = DPOS[recKey()]; return CUR && CUR.sections && p ? CUR.sections[p.s].name : ""; } catch (e) { return ""; } }
@@ -1057,9 +1059,11 @@ function writeTask(c, onDone, o = {}) {
   const size = o.size || Math.max(160, Math.min(240, Math.floor(innerHeight * .27)));
   const cv = el("canvas", { width: String(size * 2), height: String(size * 2), "aria-label": "寫字格，用手指或觸控筆寫" }); cv.style.width = cv.style.height = size + "px"; cv.style.touchAction = "none";
   const g = cv.getContext("2d"); g.scale(2, 2); const sk = document.createElement("canvas"); sk.width = sk.height = size; const sg = sk.getContext("2d");
-  let guide = false, ink = [], stroke = null, t0 = 0, done = false;
+  let hint = 0, ink = [], stroke = null, t0 = 0, done = false;
   const base = () => { g.clearRect(0, 0, size, size); g.fillStyle = "#fff"; g.fillRect(0, 0, size, size); g.strokeStyle = "#e3b9b2"; g.lineWidth = 1; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(size / 2, 0); g.lineTo(size / 2, size); g.moveTo(0, size / 2); g.lineTo(size, size / 2); g.moveTo(0, 0); g.lineTo(size, size); g.moveTo(size, 0); g.lineTo(0, size); g.stroke(); g.setLineDash([]); g.strokeStyle = "#c97a6d"; g.lineWidth = 2; g.strokeRect(1, 1, size - 2, size - 2);
-    if (guide) { g.fillStyle = "#d6dcda"; g.font = `${size * .82}px "L${cur.lesson}", "IansuiUI", serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c.c, size / 2, size / 2 + size * .03); } };
+    /* 提示：第一次只露出一󠇡半（左右結構露左半，上下結構露上半），第二次露出整個字 */
+    if (hint) { g.save(); g.beginPath(); if (hint === 1) { if (c.st === "上下" || c.st === "上中下") g.rect(0, 0, size, size * .5); else g.rect(0, 0, size * .5, size); } else g.rect(0, 0, size, size); g.clip();
+      g.fillStyle = "#d6dcda"; g.font = `${size * .82}px "L${cur.lesson}", "IansuiUI", serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c.c, size / 2, size / 2 + size * .03); g.restore(); } };
   const res = el("div", { class: "pres", "aria-live": "polite" });
   const clearAll = () => { ink = []; t0 = 0; sg.clearRect(0, 0, size, size); base(); };
   base();
@@ -1075,14 +1079,13 @@ function writeTask(c, onDone, o = {}) {
     let ok = null, how = "";
     try { const list = await hwRecognize(ink, size, size); ok = list.slice(0, 5).includes(c.c); how = ok ? "" : (list[0] ? `看起來像「${list[0]}」` : ""); }
     catch (e) { const o = inkOverlap(c.c, sg, size); ok = o.cover >= .55 && o.prec >= .7; how = ok ? "" : (o.cover < .55 ? "有些筆畫好像沒寫到" : "有些筆畫寫到格子󠇡外面了"); }
-    if (guide) { res.innerHTML = ok ? '<span class="okmsg">描對了！</span>關掉範字，自己再寫一󠇡次。' : `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>擦掉再描一󠇡次。`; return; }
     logAns(q, ok, ok ? c.c : how || "寫錯");
     if (ok) { done = true; box.classList.add("pdone"); res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; onDone(); }
-    else { wrong++; res.innerHTML = `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>擦掉再寫一󠇡次。` + (wrong >= 2 ? '<div class="tipch">可以按「看範字」描一󠇡次，再自己寫。</div>' : ""); clearAll(); }
+    else { wrong++; res.innerHTML = `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>擦掉再寫一󠇡次。` + (wrong >= 2 && hint < 2 ? '<div class="tipch">可以按「提示」，看看字的一󠇡部分。</div>' : ""); clearAll(); }
   };
   const chk = el("button", { type: "button", class: "btn solid" }, "檢查"); chk.onclick = check;
   const clr = el("button", { type: "button", class: "btn" }, "擦掉"); clr.onclick = () => { clearAll(); res.innerHTML = ""; };
-  const gd = el("button", { type: "button", class: "btn" }, "看範字"); gd.onclick = () => { guide = !guide; gd.textContent = guide ? "關掉範字" : "看範字"; clearAll(); res.innerHTML = guide ? '<span class="hint">描完後要關掉範字，自己寫一󠇡次才算完成。</span>' : ""; };
+  const gd = el("button", { type: "button", class: "btn" }, "提示"); gd.onclick = () => { if (done) return; hint = Math.min(2, hint + 1); logHint(q); gd.textContent = hint === 1 ? "再一󠇡個󠇡提示" : "提示"; gd.disabled = hint >= 2; clearAll(); res.innerHTML = '<span class="hint">照著淡淡的字寫，再按「檢查」。</span>'; };
   box.append(el("div", { class: "phead" }, "① 寫國字"), cv, tools(chk, clr, gd), res); return box;
 }
 const ZY_KEYS = [["ㄅ", "ㄆ", "ㄇ", "ㄈ", "ㄉ", "ㄊ", "ㄋ", "ㄌ"], ["ㄍ", "ㄎ", "ㄏ", "ㄐ", "ㄑ", "ㄒ", "ㄓ", "ㄔ"], ["ㄕ", "ㄖ", "ㄗ", "ㄘ", "ㄙ", "ㄧ", "ㄨ", "ㄩ"], ["ㄚ", "ㄛ", "ㄜ", "ㄝ", "ㄞ", "ㄟ", "ㄠ", "ㄡ"], ["ㄢ", "ㄣ", "ㄤ", "ㄥ", "ㄦ"]];
@@ -1130,7 +1133,7 @@ function charPractice(c, i) {
   const sb = sayBtn(say, "唸給我聽"); sb.classList.add("bigsay");
   head.append(sb, el("span", { class: "cpw" }, c.pwh.replace("□", '<span class="cpb">□</span>')), el("span", { class: "hint" }, "聽一󠇢聽，寫出□裡的字。"));
   if (GRADE === "四年級") {
-    /* 四年級：寫國字＋拼注音放同一󠇡頁，部首另一󠇡頁；畫面太矮時（10 吋平板）國字、注音再分開，一󠇡次做一󠇡件 */
+    /* 學生練習：分三步（寫國字 → 注音 → 部首），一󠇡次做一󠇡件，書寫區才夠大（與三年級相同）；投影時寫國字＋拼注音放同一󠇡頁，畫面太矮再分開 */
     wrap.classList.add("cp2"); let tight = null, cur = 0, groups = [];
     const zt = zhuyinTask(c, () => mark()); let wt = null;
     const rt = radicalTask(c, () => mark());
@@ -1142,15 +1145,15 @@ function charPractice(c, i) {
     function go(k) { cur = k; const g = groups[k]; [wt, zt].forEach(t => { if (t) t.hidden = !g.includes(t); }); p1.hidden = !g.some(t => t === wt || t === zt); p2.hidden = !g.includes(rt); p1.classList.toggle("one", g.length === 1); paintSteps(); }
     const lay = () => { const st = wrap.closest(".dstage"); if (!st) return;
       const top = (p1.hidden ? p2 : p1).getBoundingClientRect().top;
-      const av = Math.max(200, st.getBoundingClientRect().bottom - top - 10);
-      const t = av < 360;
+      const av = Math.max(200, st.getBoundingClientRect().bottom - top - (proj() ? 10 : 26));
+      const t = !proj() || av < 360;
       if (t !== tight) { tight = t; groups = t ? [[null], [zt], [rt]] : [[null, zt], [rt]]; steps.innerHTML = "";
-        (t ? ["① 國字", "② 注音", "③ 部首"] : ["① 國字＋注音", "② 部首"]).forEach((n, k) => { const b = el("button", { type: "button", class: "cpstep" }, n); b.onclick = () => go(k); steps.append(b); }); }
+        (t ? ["① 寫國字", "② 注音", "③ 部首"] : ["① 國字＋注音", "② 部首"]).forEach((n, k) => { const b = el("button", { type: "button", class: "cpstep" }, n); b.onclick = () => go(k); steps.append(b); }); }
       const sz = Math.max(180, Math.min(440, Math.floor(Math.min(av - 90, innerWidth * (t ? .6 : .36)))));
       if (!wt || (wt._sz !== sz && !done(wt))) { const nw = writeTask(c, () => mark(), { size: sz }); nw._sz = sz; if (wt) wt.replaceWith(nw); else p1.prepend(nw); wt = nw; }
       groups[0][0] = wt;
-      const rows = t ? 7.2 : 6.3, extra = t ? 40 : 110;
-      wrap.style.setProperty("--kh", Math.max(26, Math.min(70, Math.floor((av - extra) / rows - 6))) + "px");
+      const stu = !proj(), rows = stu ? 7.4 : t ? 7.2 : 6.3, extra = stu ? 70 : t ? 40 : 110;
+      wrap.style.setProperty("--kh", Math.max(stu ? 22 : 26, Math.min(70, Math.floor((av - extra) / rows - 6))) + "px");
       go(Math.min(cur, groups.length - 1)); };
     p1.append(zt); wrap.append(head, p1, p2);
     const sl = slide("cps", wrap); sl.dataset.nofit = "1"; sl.onshow = () => requestAnimationFrame(lay); addEventListener("resize", () => { if (wrap.isConnected) { tight = null; lay(); } }); return sl;
@@ -1519,10 +1522,11 @@ function mustSlides(c) {
 }
 function traceSlide(c, head) {
   const q4 = qid(`描寫：${c.c}`); const r4 = el("div");
-  const p4 = inkPad({ ch: c.c, st: c.st, hints: true, onPick: (ch, h) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，不󠇡是我們要寫的字。</span>擦掉再寫一󠇡次，可以按「提示」。`; } });
-  const model = el("div", { class: "model" }, c.img ? `<img class="mimg" src="${c.img}" alt="${c.c}">` : `<span class="mch nozy">${c.c}</span>`);
+  /* 旁邊已經有範字可以看，寫字格就不󠇡再給提示；範字用部件分色的彩色生字（課文解鎖後才有，沒有時用一󠇢般國字） */
+  const p4 = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，不󠇡是我們要寫的字。</span>看看左邊的字，擦掉再寫一󠇡次。`; } });
+  const model = el("div", { class: "model" + (c.img ? " mcolor" : "") }, c.img ? `<img class="mimg" src="${c.img}" alt="${c.c}">` : `<span class="mch nozy">${c.c}</span>`);
   const w4 = el("div", { class: "wrow" }); w4.append(model, p4); r4.append(w4);
-  const s4 = slide("", head, el("div", { class: "inst" }, "看左邊的字，在格子󠇡裡寫一󠇡次。需要時按「提示」。"), r4); s4.dataset.nofit = "1";
+  const s4 = slide("", head, el("div", { class: "inst" }, "看左邊的字，在格子󠇡裡寫一󠇡次。"), r4); s4.dataset.nofit = "1";
   return s4;
 }
 function wordWriteSlide(c, word, wh, label, head) {
@@ -1803,7 +1807,7 @@ const VIEWS = {
     if (T === "base") {
       const ms = L.cards.filter(c => must.has(c.c)); const rest = L.cards.filter(c => !must.has(c.c));
       const secs = ms.map(c => ({ group: "必學字", name: c.c, hint: "聽字選字 → 看圖選詞 → 拼出這個󠇡字 → 照著寫 → 看詞寫字", slides: mustSlides(c), seq: true }));
-      secs.push({ name: "寫寫看", hint: "照著左邊的字寫一󠇡次，寫完會辨認你寫的字。", slides: rest.map(c => traceSlide(c, el("div", { class: "mhead" }, '<span class="mstep">寫寫看</span>'))), dotChars: rest.map(c => c.c) });
+      secs.push({ name: "寫寫看", hint: "看左邊的彩色生字，在格子󠇡裡寫一󠇡次。", slides: rest.map(c => traceSlide(c, el("div", { class: "mhead" }, '<span class="mstep">寫寫看</span>'))), dotChars: rest.map(c => c.c) });
       secs.push({ name: "聽字選字", hint: "聽一󠇢聽，選出聽到的字。", slides: rest.map(c => listenSlide(`${c.c}，${c.word}的${c.c}`, [c.c, ...shuffle(L.cards.filter(x => x.c !== c.c).map(x => x.c)).slice(0, 2)], 0, `聽字選字：${c.c}`, { cls: "bigc" })) });
       secs.push({ name: "我會的字", hint: "看詞寫字答對三次的字，會收進這裡。", slides: knownSlides() }, { name: "完成", slides: [finishSlide()] });
       return deck(secs, { submit: true });
@@ -2688,7 +2692,7 @@ function teacherUnlockBtn() {
       go.disabled = true; msg.textContent = "確認中……";
       /* 帳號空著：當作課文密碼，能打開加密課文就算通過 */
       try { if (a.value.trim()) await doLogin(a.value, p.value); else { try { await openWithKey(await deriveKey(p.value)); } catch (e2) { throw { pw: 1 }; } } location.replace(location.pathname + "?t" + location.hash); }
-      catch (e) { msg.textContent = e && e.pw ? "課文密碼不對，請再試一次。" : e && e.ok === false ? errMsg(e) : (e && e.kind ? apiErr(e) : "帳號或密碼不󠇡對。"); go.disabled = false; }
+      catch (e) { msg.textContent = e && e.pw ? "課文密碼不󠇡對，請再試一󠇡次。" : e && e.ok === false ? errMsg(e) : (e && e.kind ? apiErr(e) : "帳號或密碼不󠇡對。"); go.disabled = false; }
     };
     go.onclick = run; p.onkeydown = e => { if (e.key === "Enter") run(); };
     box.append(el("h2", { id: "rtitle", style: "margin:0 0 6px;color:var(--accent)" }, "老師解鎖"), el("p", { style: "margin:0 0 8px" }, "這台裝置目前是學生模式。輸入老師的帳號和密碼，就能恢復投影上課與教師管理。<br>沒有註冊帳號的話，帳號空著，密碼欄輸入課文密碼。"),

@@ -293,10 +293,11 @@ function mustSlides(c) {
 }
 function traceSlide(c, head) {
   const q4 = qid(`描寫：${c.c}`); const r4 = el("div");
-  const p4 = inkPad({ ch: c.c, st: c.st, hints: true, onPick: (ch, h) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，不是我們要寫的字。</span>擦掉再寫一次，可以按「提示」。`; } });
-  const model = el("div", { class: "model" }, c.img ? `<img class="mimg" src="${c.img}" alt="${c.c}">` : `<span class="mch nozy">${c.c}</span>`);
+  /* 旁邊已經有範字可以看，寫字格就不再給提示；範字用部件分色的彩色生字（課文解鎖後才有，沒有時用一般國字） */
+  const p4 = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，不是我們要寫的字。</span>看看左邊的字，擦掉再寫一次。`; } });
+  const model = el("div", { class: "model" + (c.img ? " mcolor" : "") }, c.img ? `<img class="mimg" src="${c.img}" alt="${c.c}">` : `<span class="mch nozy">${c.c}</span>`);
   const w4 = el("div", { class: "wrow" }); w4.append(model, p4); r4.append(w4);
-  const s4 = slide("", head, el("div", { class: "inst" }, "看左邊的字，在格子裡寫一次。需要時按「提示」。"), r4); s4.dataset.nofit = "1";
+  const s4 = slide("", head, el("div", { class: "inst" }, "看左邊的字，在格子裡寫一次。"), r4); s4.dataset.nofit = "1";
   return s4;
 }
 function wordWriteSlide(c, word, wh, label, head) {
@@ -577,7 +578,7 @@ const VIEWS = {
     if (T === "base") {
       const ms = L.cards.filter(c => must.has(c.c)); const rest = L.cards.filter(c => !must.has(c.c));
       const secs = ms.map(c => ({ group: "必學字", name: c.c, hint: "聽字選字 → 看圖選詞 → 拼出這個字 → 照著寫 → 看詞寫字", slides: mustSlides(c), seq: true }));
-      secs.push({ name: "寫寫看", hint: "照著左邊的字寫一次，寫完會辨認你寫的字。", slides: rest.map(c => traceSlide(c, el("div", { class: "mhead" }, '<span class="mstep">寫寫看</span>'))), dotChars: rest.map(c => c.c) });
+      secs.push({ name: "寫寫看", hint: "看左邊的彩色生字，在格子裡寫一次。", slides: rest.map(c => traceSlide(c, el("div", { class: "mhead" }, '<span class="mstep">寫寫看</span>'))), dotChars: rest.map(c => c.c) });
       secs.push({ name: "聽字選字", hint: "聽一聽，選出聽到的字。", slides: rest.map(c => listenSlide(`${c.c}，${c.word}的${c.c}`, [c.c, ...shuffle(L.cards.filter(x => x.c !== c.c).map(x => x.c)).slice(0, 2)], 0, `聽字選字：${c.c}`, { cls: "bigc" })) });
       secs.push({ name: "我會的字", hint: "看詞寫字答對三次的字，會收進這裡。", slides: knownSlides() }, { name: "完成", slides: [finishSlide()] });
       return deck(secs, { submit: true });
