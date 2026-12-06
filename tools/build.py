@@ -117,6 +117,11 @@ def build_lesson(lid, key):
     text = [x for x in open(os.path.join(PRIV, f"text{lid}.txt"), encoding="utf-8").read().split("\n") if x.strip()]
     words = [w["w"] for w in L["words"]]
     chars = {c["c"] for c in L["cards"]}
+    # 標準筆畫（寫字判斷用）：tools/strokes/strokes.json，用 tools/strokes_add.py 從 hanzi-writer-data 加字
+    SK = json.load(open(os.path.join(ROOT, "tools", "strokes", "strokes.json"), encoding="utf-8"))
+    D["strk"] = {c["c"]: SK[c["c"]] for c in L["cards"] if c["c"] in SK}
+    miss = [c["c"] for c in L["cards"] if c["c"] not in SK]
+    if miss: print(f"第{lid}課沒有筆畫資料（寫字只用辨識判斷）：", "".join(miss))
     paras = [para_html(t, words, chars, rules) for t in text]
     winp = [[w for w in sorted(words, key=lambda w: t.find(w)) if w in t] for t in text]
     D["text"] = [placeholder(i, ws) for i, ws in enumerate(winp)]

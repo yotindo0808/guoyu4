@@ -1053,8 +1053,7 @@ function inkOverlap(ch, sg, size) {
   let tn = 0, tc = 0, sn = 0, sc = 0; for (let i = 0; i < N * N; i++) { if (T[i]) { tn++; if (near(S, i)) tc++; } if (S[i]) { sn++; if (near(T, i)) sc++; } }
   return { cover: tn ? tc / tn : 0, prec: sn ? sc / sn : 0 };
 }
-/* 寫字判斷：手寫辨識的第一個候選字要是目標字（以前前五個有就算對，寫得很潦草也會過），
-   再把筆跡縮放到範字的大小比對筆畫位置，筆畫少寫一大塊或多出很多亂畫就不算對 */
+/* 沒有標準筆畫資料的字：把筆跡縮放到範字大小，和電腦字型比對（只擋亂畫） */
 function inkScore(ch, ink) {
   const S = 160, N = 40, cell = S / N;
   const t = document.createElement("canvas"); t.width = t.height = S; const tg = t.getContext("2d");
@@ -1076,12 +1075,46 @@ function inkScore(ch, ink) {
 }
 /* 門檻放寬：電腦字型和手寫字形本來就有差，這一關只擋亂畫、少寫一大塊；主要靠辨識第一個字 */
 const INK_OK = { cover: .55, prec: .55 };
+/* 筆畫比對：和標準筆畫（每一筆的中線，資料見使用說明）比，筆跡等比例縮放置中後
+   ① 筆畫數不能差太多（可以連筆，但不能少一大半）② 每一筆的位置都要寫到 ③ 不能有很多亂畫 */
+const STK = { strokesMin: .6, strokeHit: .85, cover: .78, prec: .78, r: .085, cos: .7 };
+function strokeCheck(ch, ink) {
+  const M = L && L.strk && L.strk[ch]; if (!M) return null;
+  const norm = (pts) => { let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; pts.forEach(([x, y]) => { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y); });
+    const sc = Math.max(a1 - a0, b1 - b0, 1e-6), cx = (a0 + a1) / 2, cy = (b0 + b1) / 2; return ([x, y]) => [(x - cx) / sc, (y - cy) / sc]; };
+  /* 每一筆切成小段，每個點帶著筆畫方向；比對時位置要近、方向也要差不多（正著寫反著寫都算） */
+  const dense = (line, step) => { const out = []; for (let k = 1; k < line.length; k++) { const [x0, y0] = line[k - 1], [x1, y1] = line[k]; const d = Math.hypot(x1 - x0, y1 - y0); if (d < 1e-6) continue; const n = Math.max(1, Math.ceil(d / step)); for (let t = 0; t < n; t++) out.push([x0 + (x1 - x0) * t / n, y0 + (y1 - y0) * t / n, (x1 - x0) / d, (y1 - y0) / d]); }
+    if (!out.length && line.length) out.push([line[0][0], line[0][1], 0, 0]); return out; };
+  const T = M.map(f => { const l = []; for (let k = 0; k < f.length; k += 2) l.push([f[k], f[k + 1]]); return l; });
+  const U = ink.map(s => s[0].map((x, k) => [x, s[1][k]]));
+  const nt = norm(T.flat()), nu = norm(U.flat());
+  /* 學生的筆跡先平滑一下，手抖的小鋸齒不影響方向 */
+  const smooth = l => l.map((p, k) => { const a = l[Math.max(0, k - 2)], b = l[Math.min(l.length - 1, k + 2)]; return [(a[0] + p[0] + b[0]) / 3, (a[1] + p[1] + b[1]) / 3]; });
+  const TS = T.map(l => dense(l.map(nt), .015)), US = U.map(l => dense(smooth(l.map(nu)), .015));
+  const up = US.flat(), tp = TS.flat(); const r2 = STK.r * STK.r;
+  const near = (p, arr) => arr.some(q => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 <= r2 && (!(p[2] || p[3]) || !(q[2] || q[3]) || Math.abs(p[2] * q[2] + p[3] * q[3]) >= STK.cos));
+  const hitT = TS.map(l => l.filter(p => near(p, up)).length / l.length);
+  const cover = tp.filter(p => near(p, up)).length / tp.length, prec = up.length ? up.filter(p => near(p, tp)).length / up.length : 0;
+  const strokes = hitT.filter(h => h >= .6).length / T.length;
+  const nOk = ink.length >= Math.max(1, Math.round(T.length * STK.strokesMin));
+  const ok = nOk && strokes >= STK.strokeHit && cover >= STK.cover && prec >= STK.prec;
+  const how = ok ? "" : !nOk ? "筆畫太少了，一筆一筆寫清楚" : (strokes < STK.strokeHit || cover < STK.cover) ? "有些筆畫沒寫到或位置不對" : "多了一些亂畫或寫歪的筆畫";
+  return { ok, how, cover, prec, strokes, n: ink.length, m: T.length };
+}
+/* 字形檢查：有標準筆畫就比筆畫，沒有就比字型 */
+function shapeCheck(ch, ink) {
+  const r = strokeCheck(ch, ink); if (r) return r;
+  const sc = inkScore(ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec;
+  return { ok, how: ok ? "" : (sc.cover < INK_OK.cover ? "有些筆畫好像沒寫到，寫清楚一點" : "有些筆畫寫歪了或多寫了，寫清楚一點") };
+}
+/* 寫字判斷：字形先要過關（基本的工整），再看手寫辨識的候選字（前五個）有沒有這個字；連不上辨識時只看字形 */
 async function hwJudge(ch, ink, w, h) {
-  const list = (await hwRecognize(ink, w, h)).filter(x => [...x].length === 1);
-  const sc = inkScore(ch, ink); const shapeOk = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec;
-  if (list[0] === ch && shapeOk) return { ok: true, how: "" };
-  const how = list[0] && list[0] !== ch ? `看起來像「${list[0]}」` : (sc.cover < INK_OK.cover ? "有些筆畫好像沒寫到，寫清楚一點" : "有些筆畫寫歪了或多寫了，寫清楚一點");
-  return { ok: false, how, list };
+  const sh = shapeCheck(ch, ink);
+  let list = null; try { list = (await hwRecognize(ink, w, h)).filter(x => [...x].length === 1); } catch (e) { list = null; }
+  if (!sh.ok) return { ok: false, how: sh.how, list, shape: false };
+  if (!list) return { ok: true, how: "", list, shape: true };
+  const ok = list.slice(0, 5).includes(ch);
+  return { ok, how: ok ? "" : (list[0] ? `看起來像「${list[0]}」` : "認不出來，寫清楚一點"), list, shape: true };
 }
 function writeTask(c, onDone, o = {}) {
   const q = qid(`寫國字：${c.c}`); const box = el("div", { class: "ptask" });

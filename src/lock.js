@@ -167,6 +167,7 @@ function copyrightCard() {
     '<li>課文引用自康軒文教事業《國小國語》第七冊（四年級上學期）；課文大意、段落大意、課文結構及部分題目、例句，依康軒備課資料整理或改寫。著作權屬康軒文教事業及原作者所有。</li>' +
     '<li>彩色生字圖取自「雄::gsyan」網站（顏國雄）的 HTML5 FUN 筆順練習，著作權屬原作者所有。網址：<a href="https://gsyan888.blogspot.com/p/stroke.html" target="_blank" rel="noopener">gsyan888.blogspot.com/p/stroke.html</a></li>' +
     '<li>詞語解釋、字音、部首參考教育部《國語辭典簡編本》《國語小字典》等辭典資料。</li>' +
+    '<li>寫字判斷用的標準筆畫資料取自 Hanzi Writer Data（源自 Make Me a Hanzi，原始字形為文鼎科技 Arphic 字型），依 Arphic Public License 使用。</li>' +
     '<li>背景知識卡插畫、選項圖片與部分例句為本站自製。</li>' +
     '<li>以上內容僅在學校課堂教學必要範圍內使用。課文全文與彩色生字圖已加密，只開放給網站管理者認識的老師解鎖。權利人如認為本站有不當使用，請透過<button type="button" class="linkbtn openmsg">✉️ 站內信</button>與網站管理者聯絡，將立即處理。</li></ol>';
   return c;

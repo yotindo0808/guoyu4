@@ -154,12 +154,16 @@ function inkPad(o) {
   hb.onclick = () => { hint = Math.min(2, hint + 1); hb.textContent = hint === 1 ? "再一個提示" : "提示"; hb.disabled = hint >= 2; base(); box.hints = hint; };
   done.onclick = async () => {
     if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子裡寫字。</span>'; return; }
-    /* 有指定要寫的字：直接判斷對錯（辨識第一個字要是它、筆畫位置也要對），不再讓學生從候選字裡挑 */
+    /* 有指定要寫的字：字形要先過關（筆畫數、每一筆的位置），過關才列出候選字讓學生點自己寫的字 */
     if (o.ch) {
-      cands.innerHTML = '<span class="hint">檢查中……</span>'; let r;
-      try { r = await hwJudge(o.ch, ink, size, size); } catch (e) { const sc = inkScore(o.ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec; r = { ok, how: ok ? "" : "有些筆畫好像不太對，寫清楚一點" }; }
-      cands.innerHTML = "";
-      if (r.ok) o.onPick(o.ch, hint, ""); else { o.onPick(r.list && r.list[0] && r.list[0] !== o.ch ? r.list[0] : "（寫得不清楚）", hint, r.how); ink = []; t0 = 0; base(); }
+      cands.innerHTML = '<span class="hint">檢查中……</span>';
+      const r = await hwJudge(o.ch, ink, size, size);
+      if (!r.shape) { cands.innerHTML = ""; o.onPick("（字形不工整）", hint, r.how); ink = []; t0 = 0; base(); return; }
+      if (!r.list) { cands.innerHTML = ""; o.onPick(o.ch, hint, ""); return; }
+      const list = r.list.slice(0, 5);
+      if (!list.length) { cands.innerHTML = '<span class="hint">電腦認不出來，擦掉再寫一次。</span>'; return; }
+      cands.innerHTML = ""; cands.append(el("span", { class: "hint" }, "你寫的是哪一個字？按一下："));
+      list.forEach(c => { const b = el("button", { type: "button", class: "chip big" }, nz(c)); b.onclick = () => o.onPick(c, hint, c === o.ch ? "" : `你選的是「${c}」`); cands.append(b); });
       return;
     }
     cands.innerHTML = '<span class="hint">看看你寫的是哪一個字……</span>';

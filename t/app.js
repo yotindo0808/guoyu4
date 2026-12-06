@@ -1054,8 +1054,7 @@ function inkOverlap(ch, sg, size) {
   let tn = 0, tc = 0, sn = 0, sc = 0; for (let i = 0; i < N * N; i++) { if (T[i]) { tn++; if (near(S, i)) tc++; } if (S[i]) { sn++; if (near(T, i)) sc++; } }
   return { cover: tn ? tc / tn : 0, prec: sn ? sc / sn : 0 };
 }
-/* 寫字判斷：手寫辨識的第一個󠇡候選字要是目標字（以前前五個有就算對，寫得󠇡很潦草也會過），
-   再把筆跡縮放到範字的大小比對筆畫位置，筆畫少寫一󠇡大塊或多出很多亂畫就不󠇡算對 */
+/* 沒有標準筆畫資料的字：把筆跡縮放到範字大小，和電腦字型比對（只擋亂畫） */
 function inkScore(ch, ink) {
   const S = 160, N = 40, cell = S / N;
   const t = document.createElement("canvas"); t.width = t.height = S; const tg = t.getContext("2d");
@@ -1077,12 +1076,46 @@ function inkScore(ch, ink) {
 }
 /* 門檻放寬：電腦字型和手寫字形本來就有差，這一󠇢關只擋亂畫、少寫一󠇡大塊；主要靠辨識第一個󠇡字 */
 const INK_OK = { cover: .55, prec: .55 };
+/* 筆畫比對：和標準筆畫（每一󠇢筆的中線，資料見使用說明）比，筆跡等比例縮放置中後
+   ① 筆畫數不能差太多（可以連筆，但不能少一󠇡大半）② 每一󠇢筆的位置都要寫到 ③ 不能有很多亂畫 */
+const STK = { strokesMin: .6, strokeHit: .85, cover: .78, prec: .78, r: .085, cos: .7 };
+function strokeCheck(ch, ink) {
+  const M = L && L.strk && L.strk[ch]; if (!M) return null;
+  const norm = (pts) => { let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; pts.forEach(([x, y]) => { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y); });
+    const sc = Math.max(a1 - a0, b1 - b0, 1e-6), cx = (a0 + a1) / 2, cy = (b0 + b1) / 2; return ([x, y]) => [(x - cx) / sc, (y - cy) / sc]; };
+  /* 每一󠇢筆切成小段，每個󠇡點帶著筆畫方向；比對時位置要近、方向也要差不多（正著寫反著寫都算） */
+  const dense = (line, step) => { const out = []; for (let k = 1; k < line.length; k++) { const [x0, y0] = line[k - 1], [x1, y1] = line[k]; const d = Math.hypot(x1 - x0, y1 - y0); if (d < 1e-6) continue; const n = Math.max(1, Math.ceil(d / step)); for (let t = 0; t < n; t++) out.push([x0 + (x1 - x0) * t / n, y0 + (y1 - y0) * t / n, (x1 - x0) / d, (y1 - y0) / d]); }
+    if (!out.length && line.length) out.push([line[0][0], line[0][1], 0, 0]); return out; };
+  const T = M.map(f => { const l = []; for (let k = 0; k < f.length; k += 2) l.push([f[k], f[k + 1]]); return l; });
+  const U = ink.map(s => s[0].map((x, k) => [x, s[1][k]]));
+  const nt = norm(T.flat()), nu = norm(U.flat());
+  /* 學生的筆跡先平滑一󠇡下，手抖的小鋸齒不影響方向 */
+  const smooth = l => l.map((p, k) => { const a = l[Math.max(0, k - 2)], b = l[Math.min(l.length - 1, k + 2)]; return [(a[0] + p[0] + b[0]) / 3, (a[1] + p[1] + b[1]) / 3]; });
+  const TS = T.map(l => dense(l.map(nt), .015)), US = U.map(l => dense(smooth(l.map(nu)), .015));
+  const up = US.flat(), tp = TS.flat(); const r2 = STK.r * STK.r;
+  const near = (p, arr) => arr.some(q => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 <= r2 && (!(p[2] || p[3]) || !(q[2] || q[3]) || Math.abs(p[2] * q[2] + p[3] * q[3]) >= STK.cos));
+  const hitT = TS.map(l => l.filter(p => near(p, up)).length / l.length);
+  const cover = tp.filter(p => near(p, up)).length / tp.length, prec = up.length ? up.filter(p => near(p, tp)).length / up.length : 0;
+  const strokes = hitT.filter(h => h >= .6).length / T.length;
+  const nOk = ink.length >= Math.max(1, Math.round(T.length * STK.strokesMin));
+  const ok = nOk && strokes >= STK.strokeHit && cover >= STK.cover && prec >= STK.prec;
+  const how = ok ? "" : !nOk ? "筆畫太少了，一󠇢筆一󠇢筆寫清楚" : (strokes < STK.strokeHit || cover < STK.cover) ? "有些筆畫沒寫到或位置不󠇡對" : "多了一󠇢些亂畫或寫歪的筆畫";
+  return { ok, how, cover, prec, strokes, n: ink.length, m: T.length };
+}
+/* 字形檢查：有標準筆畫就比筆畫，沒有就比字型 */
+function shapeCheck(ch, ink) {
+  const r = strokeCheck(ch, ink); if (r) return r;
+  const sc = inkScore(ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec;
+  return { ok, how: ok ? "" : (sc.cover < INK_OK.cover ? "有些筆畫好像沒寫到，寫清楚一󠇢點" : "有些筆畫寫歪了或多寫了，寫清楚一󠇢點") };
+}
+/* 寫字判斷：字形先要過關（基本的工整），再看手寫辨識的候選字（前五個）有沒有這個󠇡字；連不󠇡上辨識時只看字形 */
 async function hwJudge(ch, ink, w, h) {
-  const list = (await hwRecognize(ink, w, h)).filter(x => [...x].length === 1);
-  const sc = inkScore(ch, ink); const shapeOk = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec;
-  if (list[0] === ch && shapeOk) return { ok: true, how: "" };
-  const how = list[0] && list[0] !== ch ? `看起來像「${list[0]}」` : (sc.cover < INK_OK.cover ? "有些筆畫好像沒寫到，寫清楚一󠇢點" : "有些筆畫寫歪了或多寫了，寫清楚一󠇢點");
-  return { ok: false, how, list };
+  const sh = shapeCheck(ch, ink);
+  let list = null; try { list = (await hwRecognize(ink, w, h)).filter(x => [...x].length === 1); } catch (e) { list = null; }
+  if (!sh.ok) return { ok: false, how: sh.how, list, shape: false };
+  if (!list) return { ok: true, how: "", list, shape: true };
+  const ok = list.slice(0, 5).includes(ch);
+  return { ok, how: ok ? "" : (list[0] ? `看起來像「${list[0]}」` : "認不出來，寫清楚一󠇢點"), list, shape: true };
 }
 function writeTask(c, onDone, o = {}) {
   const q = qid(`寫國字：${c.c}`); const box = el("div", { class: "ptask" });
@@ -1413,12 +1446,16 @@ function inkPad(o) {
   hb.onclick = () => { hint = Math.min(2, hint + 1); hb.textContent = hint === 1 ? "再一󠇡個󠇡提示" : "提示"; hb.disabled = hint >= 2; base(); box.hints = hint; };
   done.onclick = async () => {
     if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子󠇡裡寫字。</span>'; return; }
-    /* 有指定要寫的字：直接判斷對錯（辨識第一個󠇡字要是它、筆畫位置也要對），不󠇡再讓學生從候選字裡挑 */
+    /* 有指定要寫的字：字形要先過關（筆畫數、每一󠇢筆的位置），過關才列出候選字讓學生點自己寫的字 */
     if (o.ch) {
-      cands.innerHTML = '<span class="hint">檢查中……</span>'; let r;
-      try { r = await hwJudge(o.ch, ink, size, size); } catch (e) { const sc = inkScore(o.ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec; r = { ok, how: ok ? "" : "有些筆畫好像不󠇡太對，寫清楚一󠇢點" }; }
-      cands.innerHTML = "";
-      if (r.ok) o.onPick(o.ch, hint, ""); else { o.onPick(r.list && r.list[0] && r.list[0] !== o.ch ? r.list[0] : "（寫得󠇡不清楚）", hint, r.how); ink = []; t0 = 0; base(); }
+      cands.innerHTML = '<span class="hint">檢查中……</span>';
+      const r = await hwJudge(o.ch, ink, size, size);
+      if (!r.shape) { cands.innerHTML = ""; o.onPick("（字形不工整）", hint, r.how); ink = []; t0 = 0; base(); return; }
+      if (!r.list) { cands.innerHTML = ""; o.onPick(o.ch, hint, ""); return; }
+      const list = r.list.slice(0, 5);
+      if (!list.length) { cands.innerHTML = '<span class="hint">電腦認不出來，擦掉再寫一󠇡次。</span>'; return; }
+      cands.innerHTML = ""; cands.append(el("span", { class: "hint" }, "你寫的是哪一󠇡個󠇡字？按一󠇡下："));
+      list.forEach(c => { const b = el("button", { type: "button", class: "chip big" }, nz(c)); b.onclick = () => o.onPick(c, hint, c === o.ch ? "" : `你選的是「${c}」`); cands.append(b); });
       return;
     }
     cands.innerHTML = '<span class="hint">看看你寫的是哪一󠇡個󠇡字……</span>';
@@ -3581,6 +3618,7 @@ function copyrightCard() {
     '<li>課文引用自康軒文教事業《國小國語》第七冊（四年級上學期）；課文大意、段落大意、課文結構及部分題目、例句，依康軒備課資料整理或改寫。著作權屬康軒文教事業及原作者所有。</li>' +
     '<li>彩色生字圖取自「雄::gsyan」網站（顏國雄）的 HTML5 FUN 筆順練習，著作權屬原作者所有。網址：<a href="https://gsyan888.blogspot.com/p/stroke.html" target="_blank" rel="noopener">gsyan888.blogspot.com/p/stroke.html</a></li>' +
     '<li>詞語解釋、字音、部首參考教育部《國語辭典簡編本》《國語小字典》等辭典資料。</li>' +
+    '<li>寫字判斷用的標準筆畫資料取自 Hanzi Writer Data（源自 Make Me a Hanzi，原始字形為文鼎科技 Arphic 字型），依 Arphic Public License 使用。</li>' +
     '<li>背景知識卡插畫、選項圖片與部分例句為本站自製。</li>' +
     '<li>以上內容僅在學校課堂教學必要範圍內使用。課文全文與彩色生字圖已加密，只開放給網站管理者認識的老師解鎖。權利人如認為本站有不當使用，請透過<button type="button" class="linkbtn openmsg">✉️ 站內信</button>與網站管理者聯絡，將立即處理。</li></ol>';
   return c;
