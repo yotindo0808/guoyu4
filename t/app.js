@@ -1078,7 +1078,7 @@ function inkScore(ch, ink) {
 const INK_OK = { cover: .55, prec: .55 };
 /* 筆畫比對：和標準筆畫（每一󠇢筆的中線，資料見使用說明）比，筆跡等比例縮放置中後
    ① 筆畫數不能差太多（可以連筆，但不能少一󠇡大半）② 每一󠇢筆的位置都要寫到 ③ 不能有很多亂畫 */
-const STK = { strokesMin: .6, strokeHit: .85, cover: .78, prec: .78, r: .085, cos: .7 };
+const STK = { strokesMin: .7, strokeHit: .9, cover: .85, prec: .85, r: .08, cos: .8 };
 function strokeCheck(ch, ink) {
   const M = L && L.strk && L.strk[ch]; if (!M) return null;
   const norm = (pts) => { let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; pts.forEach(([x, y]) => { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y); });
