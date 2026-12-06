@@ -154,6 +154,14 @@ function inkPad(o) {
   hb.onclick = () => { hint = Math.min(2, hint + 1); hb.textContent = hint === 1 ? "再一個提示" : "提示"; hb.disabled = hint >= 2; base(); box.hints = hint; };
   done.onclick = async () => {
     if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子裡寫字。</span>'; return; }
+    /* 有指定要寫的字：直接判斷對錯（辨識第一個字要是它、筆畫位置也要對），不再讓學生從候選字裡挑 */
+    if (o.ch) {
+      cands.innerHTML = '<span class="hint">檢查中……</span>'; let r;
+      try { r = await hwJudge(o.ch, ink, size, size); } catch (e) { const sc = inkScore(o.ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec; r = { ok, how: ok ? "" : "有些筆畫好像不太對，寫清楚一點" }; }
+      cands.innerHTML = "";
+      if (r.ok) o.onPick(o.ch, hint, ""); else { o.onPick(r.list && r.list[0] && r.list[0] !== o.ch ? r.list[0] : "（寫得不清楚）", hint, r.how); ink = []; t0 = 0; base(); }
+      return;
+    }
     cands.innerHTML = '<span class="hint">看看你寫的是哪一個字……</span>';
     let list = [];
     try { list = (await hwRecognize(ink, size, size)).filter(c => [...c].length === 1).slice(0, 5); } catch (e) { list = []; }
@@ -294,7 +302,7 @@ function mustSlides(c) {
 function traceSlide(c, head) {
   const q4 = qid(`描寫：${c.c}`); const r4 = el("div");
   /* 旁邊已經有範字可以看，寫字格就不再給提示；範字用部件分色的彩色生字（課文解鎖後才有，沒有時用一般國字） */
-  const p4 = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，不是我們要寫的字。</span>看看左邊的字，擦掉再寫一次。`; } });
+  const p4 = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h, how) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">還不太對${how ? "：" + how : ""}。</span>看看左邊的字，再寫一次。`; } });
   const model = el("div", { class: "model" + (c.img ? " mcolor" : "") }, c.img ? `<img class="mimg" src="${c.img}" alt="${c.c}">` : `<span class="mch nozy">${c.c}</span>`);
   const w4 = el("div", { class: "wrow" }); w4.append(model, p4); r4.append(w4);
   const s4 = slide("", head, el("div", { class: "inst" }, "看左邊的字，在格子裡寫一次。"), r4); s4.dataset.nofit = "1";
@@ -304,10 +312,10 @@ function wordWriteSlide(c, word, wh, label, head) {
   const q = qid(label); const r = el("div"); let got = false;
   const sw = el("div", { class: "wword" }, nz(wh.replace("□", '<span class="cpb">□</span>')));
   const sb = sayBtn(() => `${word}的${c.c}`, "唸給我聽"); sb.classList.add("bigsay");
-  const p = inkPad({ ch: c.c, st: c.st, hints: false, onPick: ch => {
+  const p = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h, how) => {
     const ok = ch === c.c; logAns(q, ok, ch);
     if (ok) { p.lock(); r.classList.add("answered"); if (!got) { got = true; const o = knownHit(c.c, word, wh); const n = o ? Math.min(o.n, KNOWN_N) : 0; p.res.innerHTML = `<span class="okmsg">√ 寫對了！</span>` + (o ? (o.n >= KNOWN_N ? `<div class="known">🌟「${nz(c.c)}」收進「我會的字」了！</div>` : `<div class="hint">再答對 ${KNOWN_N - n} 次，就能收進「我會的字」。</div>`) : ""); } }
-    else p.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，再想想看。</span>擦掉再寫一次。`;
+    else p.res.innerHTML = `<span class="nomsg">還不太對${how ? "：" + how : ""}。</span>再寫一次。`;
   } });
   const top = el("div", { class: "wwtop" }); top.append(sb, sw); r.append(top, p);
   const s = slide("", head || null, el("div", { class: "inst" }, "聽一聽，寫出□裡的字。"), r); s.dataset.nofit = "1"; return s;

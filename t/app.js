@@ -174,8 +174,8 @@ function fillLine(parts, answers, ctx, label) {
 }
 function bankBox(items, ctx) {
   const d = el("div", { class: "bank", "aria-label": "詞庫" });
-  
-  items.forEach(it => {
+  /* 詞庫打亂順序：資料裡的詞大多照答案順序排，不打亂的話照順序按就全對 */
+  shuffle(items.slice()).forEach(it => {
     const c = el("button", { type: "button", class: "chip" }, it.h);
     c.onclick = () => {
       const b = ctx.sel; if (!b) return;
@@ -385,7 +385,7 @@ function traceDialog(c) {
     if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子󠇡裡寫字。</span>'; return; }
     res.innerHTML = '<span class="hint">檢查中……</span>'; tries++;
     let ok = null, how = "";
-    try { const list = await hwRecognize(ink, size, size); ok = list.slice(0, 5).includes(c.c); how = ok ? "" : (list[0] ? `看起來像「${list[0]}」` : ""); }
+    try { const r = await hwJudge(c.c, ink, size, size); ok = r.ok; how = r.how; }
     catch (e) { const o = overlap(); ok = o.cover >= .55 && o.prec >= .7; how = ok ? "" : (o.cover < .55 ? "有些筆畫好像沒寫到" : "有些筆畫寫到格子󠇡外面了"); }
     if (!proj()) logAns(qid(`生字寫寫看：${c.c}`), ok, ok ? c.c : how || "寫錯");
     res.innerHTML = ok ? `<span class="okmsg">√ 寫對了！${guide ? "試試看拿掉範字再寫一󠇡次。" : "你不󠇡看範字也寫得󠇡出來！"}</span>` : `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。擦掉再寫一󠇡次。</span>` + (tries >= 2 && !guide ? '<div class="tipch">提示：可以先打開範字描一󠇡次。</div>' : "");
@@ -1054,6 +1054,36 @@ function inkOverlap(ch, sg, size) {
   let tn = 0, tc = 0, sn = 0, sc = 0; for (let i = 0; i < N * N; i++) { if (T[i]) { tn++; if (near(S, i)) tc++; } if (S[i]) { sn++; if (near(T, i)) sc++; } }
   return { cover: tn ? tc / tn : 0, prec: sn ? sc / sn : 0 };
 }
+/* 寫字判斷：手寫辨識的第一個󠇡候選字要是目標字（以前前五個有就算對，寫得󠇡很潦草也會過），
+   再把筆跡縮放到範字的大小比對筆畫位置，筆畫少寫一󠇡大塊或多出很多亂畫就不󠇡算對 */
+function inkScore(ch, ink) {
+  const S = 160, N = 40, cell = S / N;
+  const t = document.createElement("canvas"); t.width = t.height = S; const tg = t.getContext("2d");
+  tg.fillStyle = "#000"; tg.font = `${S * .9}px "L${cur.lesson}", "IansuiUI", serif`; tg.textAlign = "center"; tg.textBaseline = "middle"; tg.fillText(ch, S / 2, S / 2 + S * .03);
+  const td = tg.getImageData(0, 0, S, S).data; let x0 = S, y0 = S, x1 = 0, y1 = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (td[(y * S + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; ink.forEach(s => s[0].forEach((x, k) => { const y = s[1][k]; if (x < a0) a0 = x; if (x > a1) a1 = x; if (y < b0) b0 = y; if (y > b1) b1 = y; }));
+  const gw = Math.max(1, x1 - x0), gh = Math.max(1, y1 - y0); let iw = a1 - a0, ih = b1 - b0;
+  /* 筆跡等比例縮放到範字的大小，置中比對 */
+  const sc = Math.min(gw / Math.max(iw, 1e-6), gh / Math.max(ih, 1e-6)), sx = sc, sy = sc;
+  const ox = x0 + (gw - iw * sx) / 2, oy = y0 + (gh - ih * sy) / 2;
+  const u = document.createElement("canvas"); u.width = u.height = S; const ug = u.getContext("2d"); ug.strokeStyle = "#000"; ug.lineWidth = S / 26; ug.lineCap = ug.lineJoin = "round";
+  ink.forEach(s => { ug.beginPath(); s[0].forEach((x, k) => { const X = ox + (x - a0) * sx, Y = oy + (s[1][k] - b0) * sy; k ? ug.lineTo(X, Y) : ug.moveTo(X, Y); }); if (s[0].length === 1) ug.lineTo(ox + (s[0][0] - a0) * sx + .1, oy + (s[1][0] - b0) * sy); ug.stroke(); });
+  const grid = d => { const out = new Uint8Array(N * N); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (d[(y * S + x) * 4 + 3] > 60) out[Math.min(N - 1, Math.floor(y / cell)) * N + Math.min(N - 1, Math.floor(x / cell))] = 1; return out; };
+  const T = grid(td), U = grid(ug.getImageData(0, 0, S, S).data);
+  const near = (G, i) => { const y = Math.floor(i / N), x = i % N; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < N && xx >= 0 && xx < N && G[yy * N + xx]) return true; } return false; };
+  let tn = 0, tc = 0, un = 0, uc = 0; for (let i = 0; i < N * N; i++) { if (T[i]) { tn++; if (near(U, i)) tc++; } if (U[i]) { un++; if (near(T, i)) uc++; } }
+  return { cover: tn ? tc / tn : 0, prec: un ? uc / un : 0 };
+}
+/* 門檻放寬：電腦字型和手寫字形本來就有差，這一󠇢關只擋亂畫、少寫一󠇡大塊；主要靠辨識第一個󠇡字 */
+const INK_OK = { cover: .55, prec: .55 };
+async function hwJudge(ch, ink, w, h) {
+  const list = (await hwRecognize(ink, w, h)).filter(x => [...x].length === 1);
+  const sc = inkScore(ch, ink); const shapeOk = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec;
+  if (list[0] === ch && shapeOk) return { ok: true, how: "" };
+  const how = list[0] && list[0] !== ch ? `看起來像「${list[0]}」` : (sc.cover < INK_OK.cover ? "有些筆畫好像沒寫到，寫清楚一󠇢點" : "有些筆畫寫歪了或多寫了，寫清楚一󠇢點");
+  return { ok: false, how, list };
+}
 function writeTask(c, onDone, o = {}) {
   const q = qid(`寫國字：${c.c}`); const box = el("div", { class: "ptask" });
   const size = o.size || Math.max(160, Math.min(240, Math.floor(innerHeight * .27)));
@@ -1077,7 +1107,7 @@ function writeTask(c, onDone, o = {}) {
     if (done) return; if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子󠇡裡寫字。</span>'; return; }
     res.innerHTML = '<span class="hint">檢查中……</span>';
     let ok = null, how = "";
-    try { const list = await hwRecognize(ink, size, size); ok = list.slice(0, 5).includes(c.c); how = ok ? "" : (list[0] ? `看起來像「${list[0]}」` : ""); }
+    try { const r = await hwJudge(c.c, ink, size, size); ok = r.ok; how = r.how; }
     catch (e) { const o = inkOverlap(c.c, sg, size); ok = o.cover >= .55 && o.prec >= .7; how = ok ? "" : (o.cover < .55 ? "有些筆畫好像沒寫到" : "有些筆畫寫到格子󠇡外面了"); }
     logAns(q, ok, ok ? c.c : how || "寫錯");
     if (ok) { done = true; box.classList.add("pdone"); res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; onDone(); }
@@ -1383,6 +1413,14 @@ function inkPad(o) {
   hb.onclick = () => { hint = Math.min(2, hint + 1); hb.textContent = hint === 1 ? "再一󠇡個󠇡提示" : "提示"; hb.disabled = hint >= 2; base(); box.hints = hint; };
   done.onclick = async () => {
     if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子󠇡裡寫字。</span>'; return; }
+    /* 有指定要寫的字：直接判斷對錯（辨識第一個󠇡字要是它、筆畫位置也要對），不󠇡再讓學生從候選字裡挑 */
+    if (o.ch) {
+      cands.innerHTML = '<span class="hint">檢查中……</span>'; let r;
+      try { r = await hwJudge(o.ch, ink, size, size); } catch (e) { const sc = inkScore(o.ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec; r = { ok, how: ok ? "" : "有些筆畫好像不󠇡太對，寫清楚一󠇢點" }; }
+      cands.innerHTML = "";
+      if (r.ok) o.onPick(o.ch, hint, ""); else { o.onPick(r.list && r.list[0] && r.list[0] !== o.ch ? r.list[0] : "（寫得󠇡不清楚）", hint, r.how); ink = []; t0 = 0; base(); }
+      return;
+    }
     cands.innerHTML = '<span class="hint">看看你寫的是哪一󠇡個󠇡字……</span>';
     let list = [];
     try { list = (await hwRecognize(ink, size, size)).filter(c => [...c].length === 1).slice(0, 5); } catch (e) { list = []; }
@@ -1523,7 +1561,7 @@ function mustSlides(c) {
 function traceSlide(c, head) {
   const q4 = qid(`描寫：${c.c}`); const r4 = el("div");
   /* 旁邊已經有範字可以看，寫字格就不󠇡再給提示；範字用部件分色的彩色生字（課文解鎖後才有，沒有時用一󠇢般國字） */
-  const p4 = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，不󠇡是我們要寫的字。</span>看看左邊的字，擦掉再寫一󠇡次。`; } });
+  const p4 = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h, how) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>看看左邊的字，再寫一󠇡次。`; } });
   const model = el("div", { class: "model" + (c.img ? " mcolor" : "") }, c.img ? `<img class="mimg" src="${c.img}" alt="${c.c}">` : `<span class="mch nozy">${c.c}</span>`);
   const w4 = el("div", { class: "wrow" }); w4.append(model, p4); r4.append(w4);
   const s4 = slide("", head, el("div", { class: "inst" }, "看左邊的字，在格子󠇡裡寫一󠇡次。"), r4); s4.dataset.nofit = "1";
@@ -1533,10 +1571,10 @@ function wordWriteSlide(c, word, wh, label, head) {
   const q = qid(label); const r = el("div"); let got = false;
   const sw = el("div", { class: "wword" }, nz(wh.replace("□", '<span class="cpb">□</span>')));
   const sb = sayBtn(() => `${word}的${c.c}`, "唸給我聽"); sb.classList.add("bigsay");
-  const p = inkPad({ ch: c.c, st: c.st, hints: false, onPick: ch => {
+  const p = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h, how) => {
     const ok = ch === c.c; logAns(q, ok, ch);
     if (ok) { p.lock(); r.classList.add("answered"); if (!got) { got = true; const o = knownHit(c.c, word, wh); const n = o ? Math.min(o.n, KNOWN_N) : 0; p.res.innerHTML = `<span class="okmsg">√ 寫對了！</span>` + (o ? (o.n >= KNOWN_N ? `<div class="known">🌟「${nz(c.c)}」收進「我會的字」了！</div>` : `<div class="hint">再答對 ${KNOWN_N - n} 次，就能收進「我會的字」。</div>`) : ""); } }
-    else p.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，再想想看。</span>擦掉再寫一󠇡次。`;
+    else p.res.innerHTML = `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>再寫一󠇡次。`;
   } });
   const top = el("div", { class: "wwtop" }); top.append(sb, sw); r.append(top, p);
   const s = slide("", head || null, el("div", { class: "inst" }, "聽一󠇢聽，寫出□裡的字。"), r); s.dataset.nofit = "1"; return s;
