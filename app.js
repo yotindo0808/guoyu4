@@ -66,6 +66,8 @@ function logAns(q, ok, val) {
   const e = r[q.id] || (r[q.id] = { label: q.label, tries: 0, first: null, last: "", sec: curSec() });
   e.tries++; if (e.first === null) e.first = ok; e.last = val; e.done = e.done || ok; beep(ok);
 }
+/* 用了提示：這題還沒作答過，就記成「不󠇡是第一次答對」，集花時不󠇡算 */
+function logHint(q) { if (proj()) return; const r = REC[recKey()] || (REC[recKey()] = {}); const e = r[q.id] || (r[q.id] = { label: q.label, tries: 0, first: null, last: "", sec: curSec() }); if (e.first === null) e.first = false; e.hint = true; }
 function logText(q, val) { if (proj()) return; const r = REC[recKey()] || (REC[recKey()] = {}); r[q.id] = { label: q.label, text: val, sec: curSec() }; }
 /* 目前所在的小節名稱（向度） */
 function curSec() { try { const p = DPOS[recKey()]; return CUR && CUR.sections && p ? CUR.sections[p.s].name : ""; } catch (e) { return ""; } }
@@ -172,8 +174,8 @@ function fillLine(parts, answers, ctx, label) {
 }
 function bankBox(items, ctx) {
   const d = el("div", { class: "bank", "aria-label": "詞庫" });
-  
-  items.forEach(it => {
+  /* 詞庫打亂順序：資料裡的詞大多照答案順序排，不打亂的話照順序按就全對 */
+  shuffle(items.slice()).forEach(it => {
     const c = el("button", { type: "button", class: "chip" }, it.h);
     c.onclick = () => {
       const b = ctx.sel; if (!b) return;
@@ -383,7 +385,7 @@ function traceDialog(c) {
     if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子󠇡裡寫字。</span>'; return; }
     res.innerHTML = '<span class="hint">檢查中……</span>'; tries++;
     let ok = null, how = "";
-    try { const list = await hwRecognize(ink, size, size); ok = list.slice(0, 5).includes(c.c); how = ok ? "" : (list[0] ? `看起來像「${list[0]}」` : ""); }
+    try { const r = await hwJudge(c.c, ink, size, size, { lenient: tries > HW_LENIENT_AFTER }); ok = r.ok; how = r.how; }
     catch (e) { const o = overlap(); ok = o.cover >= .55 && o.prec >= .7; how = ok ? "" : (o.cover < .55 ? "有些筆畫好像沒寫到" : "有些筆畫寫到格子󠇡外面了"); }
     if (!proj()) logAns(qid(`生字寫寫看：${c.c}`), ok, ok ? c.c : how || "寫錯");
     res.innerHTML = ok ? `<span class="okmsg">√ 寫對了！${guide ? "試試看拿掉範字再寫一󠇡次。" : "你不󠇡看範字也寫得󠇡出來！"}</span>` : `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。擦掉再寫一󠇡次。</span>` + (tries >= 2 && !guide ? '<div class="tipch">提示：可以先打開範字描一󠇡次。</div>' : "");
@@ -1052,14 +1054,82 @@ function inkOverlap(ch, sg, size) {
   let tn = 0, tc = 0, sn = 0, sc = 0; for (let i = 0; i < N * N; i++) { if (T[i]) { tn++; if (near(S, i)) tc++; } if (S[i]) { sn++; if (near(T, i)) sc++; } }
   return { cover: tn ? tc / tn : 0, prec: sn ? sc / sn : 0 };
 }
+/* 沒有標準筆畫資料的字：把筆跡縮放到範字大小，和電腦字型比對（只擋亂畫） */
+function inkScore(ch, ink) {
+  const S = 160, N = 40, cell = S / N;
+  const t = document.createElement("canvas"); t.width = t.height = S; const tg = t.getContext("2d");
+  tg.fillStyle = "#000"; tg.font = `${S * .9}px "L${cur.lesson}", "IansuiUI", serif`; tg.textAlign = "center"; tg.textBaseline = "middle"; tg.fillText(ch, S / 2, S / 2 + S * .03);
+  const td = tg.getImageData(0, 0, S, S).data; let x0 = S, y0 = S, x1 = 0, y1 = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (td[(y * S + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; ink.forEach(s => s[0].forEach((x, k) => { const y = s[1][k]; if (x < a0) a0 = x; if (x > a1) a1 = x; if (y < b0) b0 = y; if (y > b1) b1 = y; }));
+  const gw = Math.max(1, x1 - x0), gh = Math.max(1, y1 - y0); let iw = a1 - a0, ih = b1 - b0;
+  /* 筆跡等比例縮放到範字的大小，置中比對 */
+  const sc = Math.min(gw / Math.max(iw, 1e-6), gh / Math.max(ih, 1e-6)), sx = sc, sy = sc;
+  const ox = x0 + (gw - iw * sx) / 2, oy = y0 + (gh - ih * sy) / 2;
+  const u = document.createElement("canvas"); u.width = u.height = S; const ug = u.getContext("2d"); ug.strokeStyle = "#000"; ug.lineWidth = S / 26; ug.lineCap = ug.lineJoin = "round";
+  ink.forEach(s => { ug.beginPath(); s[0].forEach((x, k) => { const X = ox + (x - a0) * sx, Y = oy + (s[1][k] - b0) * sy; k ? ug.lineTo(X, Y) : ug.moveTo(X, Y); }); if (s[0].length === 1) ug.lineTo(ox + (s[0][0] - a0) * sx + .1, oy + (s[1][0] - b0) * sy); ug.stroke(); });
+  const grid = d => { const out = new Uint8Array(N * N); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (d[(y * S + x) * 4 + 3] > 60) out[Math.min(N - 1, Math.floor(y / cell)) * N + Math.min(N - 1, Math.floor(x / cell))] = 1; return out; };
+  const T = grid(td), U = grid(ug.getImageData(0, 0, S, S).data);
+  const near = (G, i) => { const y = Math.floor(i / N), x = i % N; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < N && xx >= 0 && xx < N && G[yy * N + xx]) return true; } return false; };
+  let tn = 0, tc = 0, un = 0, uc = 0; for (let i = 0; i < N * N; i++) { if (T[i]) { tn++; if (near(U, i)) tc++; } if (U[i]) { un++; if (near(T, i)) uc++; } }
+  return { cover: tn ? tc / tn : 0, prec: un ? uc / un : 0 };
+}
+/* 門檻放寬：電腦字型和手寫字形本來就有差，這一󠇢關只擋亂畫、少寫一󠇡大塊；主要靠辨識第一個󠇡字 */
+const INK_OK = { cover: .55, prec: .55 };
+/* 筆畫比對：和標準筆畫（每一󠇢筆的中線，資料見使用說明）比，筆跡等比例縮放置中後
+   ① 筆畫數不能差太多（可以連筆，但不能少一󠇡大半）② 每一󠇢筆的位置都要寫到 ③ 不能有很多亂畫 */
+const STK = { strokesMin: .7, strokeHit: .9, cover: .85, prec: .85, r: .08, cos: .8 };
+function strokeCheck(ch, ink) {
+  const M = L && L.strk && L.strk[ch]; if (!M) return null;
+  const norm = (pts) => { let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; pts.forEach(([x, y]) => { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y); });
+    const sc = Math.max(a1 - a0, b1 - b0, 1e-6), cx = (a0 + a1) / 2, cy = (b0 + b1) / 2; return ([x, y]) => [(x - cx) / sc, (y - cy) / sc]; };
+  /* 每一󠇢筆切成小段，每個󠇡點帶著筆畫方向；比對時位置要近、方向也要差不多（正著寫反著寫都算） */
+  const dense = (line, step) => { const out = []; for (let k = 1; k < line.length; k++) { const [x0, y0] = line[k - 1], [x1, y1] = line[k]; const d = Math.hypot(x1 - x0, y1 - y0); if (d < 1e-6) continue; const n = Math.max(1, Math.ceil(d / step)); for (let t = 0; t < n; t++) out.push([x0 + (x1 - x0) * t / n, y0 + (y1 - y0) * t / n, (x1 - x0) / d, (y1 - y0) / d]); }
+    if (!out.length && line.length) out.push([line[0][0], line[0][1], 0, 0]); return out; };
+  const T = M.map(f => { const l = []; for (let k = 0; k < f.length; k += 2) l.push([f[k], f[k + 1]]); return l; });
+  const U = ink.map(s => s[0].map((x, k) => [x, s[1][k]]));
+  const nt = norm(T.flat()), nu = norm(U.flat());
+  /* 學生的筆跡先平滑一󠇡下，手抖的小鋸齒不影響方向 */
+  const smooth = l => l.map((p, k) => { const a = l[Math.max(0, k - 2)], b = l[Math.min(l.length - 1, k + 2)]; return [(a[0] + p[0] + b[0]) / 3, (a[1] + p[1] + b[1]) / 3]; });
+  const TS = T.map(l => dense(l.map(nt), .015)), US = U.map(l => dense(smooth(l.map(nu)), .015));
+  const up = US.flat(), tp = TS.flat(); const r2 = STK.r * STK.r;
+  const near = (p, arr) => arr.some(q => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 <= r2 && (!(p[2] || p[3]) || !(q[2] || q[3]) || Math.abs(p[2] * q[2] + p[3] * q[3]) >= STK.cos));
+  const hitT = TS.map(l => l.filter(p => near(p, up)).length / l.length);
+  const cover = tp.filter(p => near(p, up)).length / tp.length, prec = up.length ? up.filter(p => near(p, tp)).length / up.length : 0;
+  const strokes = hitT.filter(h => h >= .6).length / T.length;
+  const nOk = ink.length >= Math.max(1, Math.round(T.length * STK.strokesMin));
+  const ok = nOk && strokes >= STK.strokeHit && cover >= STK.cover && prec >= STK.prec;
+  const how = ok ? "" : !nOk ? "筆畫太少了，一󠇢筆一󠇢筆寫清楚" : (strokes < STK.strokeHit || cover < STK.cover) ? "有些筆畫沒寫到或位置不󠇡對" : "多了一󠇢些亂畫或寫歪的筆畫";
+  return { ok, how, cover, prec, strokes, n: ink.length, m: T.length };
+}
+/* 字形檢查：有標準筆畫就比筆畫，沒有就比字型 */
+function shapeCheck(ch, ink) {
+  const r = strokeCheck(ch, ink); if (r) return r;
+  const sc = inkScore(ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec;
+  return { ok, how: ok ? "" : (sc.cover < INK_OK.cover ? "有些筆畫好像沒寫到，寫清楚一󠇢點" : "有些筆畫寫歪了或多寫了，寫清楚一󠇢點") };
+}
+/* 寫字判斷：字形先要過關（基本的工整），再看手寫辨識的候選字（前五個）有沒有這個󠇡字；連不󠇡上辨識時只看字形 */
+/* 同一󠇡個󠇡字連續三次沒過關，第四次起放寬：不檢查字形，回到最早的判斷（辨識的前五個候選字有這個󠇡字就算對／讓學生點選） */
+const HW_LENIENT_AFTER = 3;
+async function hwJudge(ch, ink, w, h, o = {}) {
+  const sh = o.lenient ? { ok: true, how: "" } : shapeCheck(ch, ink);
+  let list = null; try { list = (await hwRecognize(ink, w, h)).filter(x => [...x].length === 1); } catch (e) { list = null; }
+  if (!sh.ok) return { ok: false, how: sh.how, list, shape: false };
+  if (!list && o.lenient) { const sc = inkScore(ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec; return { ok, how: ok ? "" : "寫清楚一󠇢點", list, shape: ok }; }
+  if (!list) return { ok: true, how: "", list, shape: true };
+  const ok = list.slice(0, 5).includes(ch);
+  return { ok, how: ok ? "" : (list[0] ? `看起來像「${list[0]}」` : "認不出來，寫清楚一󠇢點"), list, shape: true };
+}
 function writeTask(c, onDone, o = {}) {
   const q = qid(`寫國字：${c.c}`); const box = el("div", { class: "ptask" });
   const size = o.size || Math.max(160, Math.min(240, Math.floor(innerHeight * .27)));
   const cv = el("canvas", { width: String(size * 2), height: String(size * 2), "aria-label": "寫字格，用手指或觸控筆寫" }); cv.style.width = cv.style.height = size + "px"; cv.style.touchAction = "none";
   const g = cv.getContext("2d"); g.scale(2, 2); const sk = document.createElement("canvas"); sk.width = sk.height = size; const sg = sk.getContext("2d");
-  let guide = false, ink = [], stroke = null, t0 = 0, done = false;
+  let hint = 0, ink = [], stroke = null, t0 = 0, done = false;
   const base = () => { g.clearRect(0, 0, size, size); g.fillStyle = "#fff"; g.fillRect(0, 0, size, size); g.strokeStyle = "#e3b9b2"; g.lineWidth = 1; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(size / 2, 0); g.lineTo(size / 2, size); g.moveTo(0, size / 2); g.lineTo(size, size / 2); g.moveTo(0, 0); g.lineTo(size, size); g.moveTo(size, 0); g.lineTo(0, size); g.stroke(); g.setLineDash([]); g.strokeStyle = "#c97a6d"; g.lineWidth = 2; g.strokeRect(1, 1, size - 2, size - 2);
-    if (guide) { g.fillStyle = "#d6dcda"; g.font = `${size * .82}px "L${cur.lesson}", "IansuiUI", serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c.c, size / 2, size / 2 + size * .03); } };
+    /* 提示：第一次只露出一󠇡半（左右結構露左半，上下結構露上半），第二次露出整個字 */
+    if (hint) { g.save(); g.beginPath(); if (hint === 1) { if (c.st === "上下" || c.st === "上中下") g.rect(0, 0, size, size * .5); else g.rect(0, 0, size * .5, size); } else g.rect(0, 0, size, size); g.clip();
+      g.fillStyle = "#d6dcda"; g.font = `${size * .82}px "L${cur.lesson}", "IansuiUI", serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c.c, size / 2, size / 2 + size * .03); g.restore(); } };
   const res = el("div", { class: "pres", "aria-live": "polite" });
   const clearAll = () => { ink = []; t0 = 0; sg.clearRect(0, 0, size, size); base(); };
   base();
@@ -1073,16 +1143,16 @@ function writeTask(c, onDone, o = {}) {
     if (done) return; if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子󠇡裡寫字。</span>'; return; }
     res.innerHTML = '<span class="hint">檢查中……</span>';
     let ok = null, how = "";
-    try { const list = await hwRecognize(ink, size, size); ok = list.slice(0, 5).includes(c.c); how = ok ? "" : (list[0] ? `看起來像「${list[0]}」` : ""); }
+    const lenient = wrong >= HW_LENIENT_AFTER;
+    try { const r = await hwJudge(c.c, ink, size, size, { lenient }); ok = r.ok; how = r.how; }
     catch (e) { const o = inkOverlap(c.c, sg, size); ok = o.cover >= .55 && o.prec >= .7; how = ok ? "" : (o.cover < .55 ? "有些筆畫好像沒寫到" : "有些筆畫寫到格子󠇡外面了"); }
-    if (guide) { res.innerHTML = ok ? '<span class="okmsg">描對了！</span>關掉範字，自己再寫一󠇡次。' : `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>擦掉再描一󠇡次。`; return; }
-    logAns(q, ok, ok ? c.c : how || "寫錯");
+    logAns(q, ok, ok ? c.c + (lenient ? "（放寬判斷）" : "") : how || "寫錯");
     if (ok) { done = true; box.classList.add("pdone"); res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; onDone(); }
-    else { wrong++; res.innerHTML = `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>擦掉再寫一󠇡次。` + (wrong >= 2 ? '<div class="tipch">可以按「看範字」描一󠇡次，再自己寫。</div>' : ""); clearAll(); }
+    else { wrong++; res.innerHTML = `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>擦掉再寫一󠇡次。` + (wrong === HW_LENIENT_AFTER ? '<div class="tipch">已經寫了三次，下一󠇡次會放寬一󠇢點，寫清楚就好。</div>' : wrong >= 2 && hint < 2 ? '<div class="tipch">可以按「提示」，看看字的一󠇡部分。</div>' : ""); clearAll(); }
   };
   const chk = el("button", { type: "button", class: "btn solid" }, "檢查"); chk.onclick = check;
   const clr = el("button", { type: "button", class: "btn" }, "擦掉"); clr.onclick = () => { clearAll(); res.innerHTML = ""; };
-  const gd = el("button", { type: "button", class: "btn" }, "看範字"); gd.onclick = () => { guide = !guide; gd.textContent = guide ? "關掉範字" : "看範字"; clearAll(); res.innerHTML = guide ? '<span class="hint">描完後要關掉範字，自己寫一󠇡次才算完成。</span>' : ""; };
+  const gd = el("button", { type: "button", class: "btn" }, "提示"); gd.onclick = () => { if (done) return; hint = Math.min(2, hint + 1); logHint(q); gd.textContent = hint === 1 ? "再一󠇡個󠇡提示" : "提示"; gd.disabled = hint >= 2; clearAll(); res.innerHTML = '<span class="hint">照著淡淡的字寫，再按「檢查」。</span>'; };
   box.append(el("div", { class: "phead" }, "① 寫國字"), cv, tools(chk, clr, gd), res); return box;
 }
 const ZY_KEYS = [["ㄅ", "ㄆ", "ㄇ", "ㄈ", "ㄉ", "ㄊ", "ㄋ", "ㄌ"], ["ㄍ", "ㄎ", "ㄏ", "ㄐ", "ㄑ", "ㄒ", "ㄓ", "ㄔ"], ["ㄕ", "ㄖ", "ㄗ", "ㄘ", "ㄙ", "ㄧ", "ㄨ", "ㄩ"], ["ㄚ", "ㄛ", "ㄜ", "ㄝ", "ㄞ", "ㄟ", "ㄠ", "ㄡ"], ["ㄢ", "ㄣ", "ㄤ", "ㄥ", "ㄦ"]];
@@ -1130,7 +1200,7 @@ function charPractice(c, i) {
   const sb = sayBtn(say, "唸給我聽"); sb.classList.add("bigsay");
   head.append(sb, el("span", { class: "cpw" }, c.pwh.replace("□", '<span class="cpb">□</span>')), el("span", { class: "hint" }, "聽一󠇢聽，寫出□裡的字。"));
   if (GRADE === "四年級") {
-    /* 四年級：寫國字＋拼注音放同一󠇡頁，部首另一󠇡頁；畫面太矮時（10 吋平板）國字、注音再分開，一󠇡次做一󠇡件 */
+    /* 學生練習：分三步（寫國字 → 注音 → 部首），一󠇡次做一󠇡件，書寫區才夠大（與三年級相同）；投影時寫國字＋拼注音放同一󠇡頁，畫面太矮再分開 */
     wrap.classList.add("cp2"); let tight = null, cur = 0, groups = [];
     const zt = zhuyinTask(c, () => mark()); let wt = null;
     const rt = radicalTask(c, () => mark());
@@ -1142,15 +1212,15 @@ function charPractice(c, i) {
     function go(k) { cur = k; const g = groups[k]; [wt, zt].forEach(t => { if (t) t.hidden = !g.includes(t); }); p1.hidden = !g.some(t => t === wt || t === zt); p2.hidden = !g.includes(rt); p1.classList.toggle("one", g.length === 1); paintSteps(); }
     const lay = () => { const st = wrap.closest(".dstage"); if (!st) return;
       const top = (p1.hidden ? p2 : p1).getBoundingClientRect().top;
-      const av = Math.max(200, st.getBoundingClientRect().bottom - top - 10);
-      const t = av < 360;
+      const av = Math.max(200, st.getBoundingClientRect().bottom - top - (proj() ? 10 : 26));
+      const t = !proj() || av < 360;
       if (t !== tight) { tight = t; groups = t ? [[null], [zt], [rt]] : [[null, zt], [rt]]; steps.innerHTML = "";
-        (t ? ["① 國字", "② 注音", "③ 部首"] : ["① 國字＋注音", "② 部首"]).forEach((n, k) => { const b = el("button", { type: "button", class: "cpstep" }, n); b.onclick = () => go(k); steps.append(b); }); }
+        (t ? ["① 寫國字", "② 注音", "③ 部首"] : ["① 國字＋注音", "② 部首"]).forEach((n, k) => { const b = el("button", { type: "button", class: "cpstep" }, n); b.onclick = () => go(k); steps.append(b); }); }
       const sz = Math.max(180, Math.min(440, Math.floor(Math.min(av - 90, innerWidth * (t ? .6 : .36)))));
       if (!wt || (wt._sz !== sz && !done(wt))) { const nw = writeTask(c, () => mark(), { size: sz }); nw._sz = sz; if (wt) wt.replaceWith(nw); else p1.prepend(nw); wt = nw; }
       groups[0][0] = wt;
-      const rows = t ? 7.2 : 6.3, extra = t ? 40 : 110;
-      wrap.style.setProperty("--kh", Math.max(26, Math.min(70, Math.floor((av - extra) / rows - 6))) + "px");
+      const stu = !proj(), rows = stu ? 7.4 : t ? 7.2 : 6.3, extra = stu ? 70 : t ? 40 : 110;
+      wrap.style.setProperty("--kh", Math.max(stu ? 22 : 26, Math.min(70, Math.floor((av - extra) / rows - 6))) + "px");
       go(Math.min(cur, groups.length - 1)); };
     p1.append(zt); wrap.append(head, p1, p2);
     const sl = slide("cps", wrap); sl.dataset.nofit = "1"; sl.onshow = () => requestAnimationFrame(lay); addEventListener("resize", () => { if (wrap.isConnected) { tight = null; lay(); } }); return sl;
@@ -1354,7 +1424,7 @@ function ynSlide(stemHtml, ans, label, labels = ["用得󠇡對", "用得󠇡不
 function inkPad(o) {
   const box = el("div", { class: "ipad" }); const size = Math.max(170, Math.min(260, Math.floor(innerHeight * .32)));
   const cv = el("canvas", { width: String(size * 2), height: String(size * 2), "aria-label": "寫字格，用手指或觸控筆寫" }); cv.style.width = cv.style.height = size + "px"; cv.style.touchAction = "none";
-  const g = cv.getContext("2d"); g.scale(2, 2); let ink = [], stroke = null, t0 = 0, hint = 0;
+  const g = cv.getContext("2d"); g.scale(2, 2); let ink = [], stroke = null, t0 = 0, hint = 0, fails = 0;
   const FONT = `${size * .8}px "L${cur.lesson}", "IansuiUI", serif`;
   const base = () => {
     g.clearRect(0, 0, size, size); g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
@@ -1380,6 +1450,19 @@ function inkPad(o) {
   hb.onclick = () => { hint = Math.min(2, hint + 1); hb.textContent = hint === 1 ? "再一󠇡個󠇡提示" : "提示"; hb.disabled = hint >= 2; base(); box.hints = hint; };
   done.onclick = async () => {
     if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子󠇡裡寫字。</span>'; return; }
+    /* 有指定要寫的字：字形要先過關（筆畫數、每一󠇢筆的位置），過關才列出候選字讓學生點自己寫的字 */
+    if (o.ch) {
+      cands.innerHTML = '<span class="hint">檢查中……</span>';
+      const lenient = fails >= HW_LENIENT_AFTER;
+      const r = await hwJudge(o.ch, ink, size, size, { lenient });
+      if (!r.shape) { fails++; cands.innerHTML = fails === HW_LENIENT_AFTER ? '<span class="hint">已經寫了三次，下一󠇡次會放寬一󠇢點，寫清楚就好。</span>' : ""; o.onPick("（字形不工整）", hint, r.how); ink = []; t0 = 0; base(); return; }
+      if (!r.list) { cands.innerHTML = ""; o.onPick(o.ch, hint, ""); return; }
+      const list = r.list.slice(0, 5);
+      if (!list.length) { cands.innerHTML = '<span class="hint">電腦認不出來，擦掉再寫一󠇡次。</span>'; return; }
+      cands.innerHTML = ""; cands.append(el("span", { class: "hint" }, "你寫的是哪一󠇡個󠇡字？按一󠇡下："));
+      list.forEach(c => { const b = el("button", { type: "button", class: "chip big" }, nz(c)); b.onclick = () => { if (c !== o.ch) fails++; o.onPick(c, hint, c === o.ch ? "" : `你選的是「${c}」`); }; cands.append(b); });
+      return;
+    }
     cands.innerHTML = '<span class="hint">看看你寫的是哪一󠇡個󠇡字……</span>';
     let list = [];
     try { list = (await hwRecognize(ink, size, size)).filter(c => [...c].length === 1).slice(0, 5); } catch (e) { list = []; }
@@ -1411,6 +1494,11 @@ function backBtn() {
   return b;
 }
 
+function zyCol(z) {
+  /* 直式注音：符號由上往下排，二三四聲標在右側，輕聲點在上方 */
+  const lt = z.startsWith("˙"), b = z.replace(/^˙/, ""), t = /[ˊˇˋ]$/.test(b) ? b.slice(-1) : "", sy = t ? b.slice(0, -1) : b;
+  return `<span class="zs">${lt ? '<i class="zl">˙</i>' : ""}${[...sy].map(c => `<i>${c}</i>`).join("")}</span>${t ? `<span class="zt">${t}</span>` : ""}`;
+}
 /* ── 改錯字：先在句子󠇡裡按出錯字（圈起來），再寫出正確的字 ── */
 function fixSlide(x) {
   const id = qid(`改錯字（找錯字）：${plainText(x.s)}`); let found = false;
@@ -1419,7 +1507,9 @@ function fixSlide(x) {
   const pw = el("div", { class: "fixw", hidden: "" }); pw.append(el("div", { class: "inst" }, "寫出正確的字："), p);
   const wrong = plainText(x.wrong);
   GR(x.s).forEach(g => { const ch = g[0]; if (/[，。、！？：；「」]/.test(ch)) { line.append(g); return; }
-    const b = el("span", { class: "fz" }, g); b.onclick = () => { if (found) return;
+    const b = el("span", { class: "fz" }, g);
+    if (ch === wrong && x.wzy) { b.classList.add("fzw"); b.innerHTML = `<span class="fzc">${ch}</span><span class="fzz" aria-hidden="true">${zyCol(x.wzy)}</span>`; }
+    b.onclick = () => { if (found) return;
       if (ch === wrong) { found = true; b.classList.add("circ"); msg.innerHTML = '<span class="okmsg">√ 找到了！</span>'; if (!proj()) logAns(id, true, ch); pw.hidden = false; }
       else { msg.innerHTML = `<span class="nomsg">「${ch}」沒有寫錯，再找找看。</span>`; b.classList.add("shake"); setTimeout(() => b.classList.remove("shake"), 400); if (!proj()) logAns(id, false, ch); } };
     line.append(b); });
@@ -1519,20 +1609,21 @@ function mustSlides(c) {
 }
 function traceSlide(c, head) {
   const q4 = qid(`描寫：${c.c}`); const r4 = el("div");
-  const p4 = inkPad({ ch: c.c, st: c.st, hints: true, onPick: (ch, h) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，不󠇡是我們要寫的字。</span>擦掉再寫一󠇡次，可以按「提示」。`; } });
-  const model = el("div", { class: "model" }, c.img ? `<img class="mimg" src="${c.img}" alt="${c.c}">` : `<span class="mch nozy">${c.c}</span>`);
+  /* 旁邊已經有範字可以看，寫字格就不󠇡再給提示；範字用部件分色的彩色生字（課文解鎖後才有，沒有時用一󠇢般國字） */
+  const p4 = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h, how) => { const ok = ch === c.c; logAns(q4, ok, ch + (h ? `（用了${h}個提示）` : "")); if (ok) { p4.lock(); p4.res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; r4.classList.add("answered"); } else p4.res.innerHTML = `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>看看左邊的字，再寫一󠇡次。`; } });
+  const model = el("div", { class: "model" + (c.img ? " mcolor" : "") }, c.img ? `<img class="mimg" src="${c.img}" alt="${c.c}">` : `<span class="mch nozy">${c.c}</span>`);
   const w4 = el("div", { class: "wrow" }); w4.append(model, p4); r4.append(w4);
-  const s4 = slide("", head, el("div", { class: "inst" }, "看左邊的字，在格子󠇡裡寫一󠇡次。需要時按「提示」。"), r4); s4.dataset.nofit = "1";
+  const s4 = slide("", head, el("div", { class: "inst" }, "看左邊的字，在格子󠇡裡寫一󠇡次。"), r4); s4.dataset.nofit = "1";
   return s4;
 }
 function wordWriteSlide(c, word, wh, label, head) {
   const q = qid(label); const r = el("div"); let got = false;
   const sw = el("div", { class: "wword" }, nz(wh.replace("□", '<span class="cpb">□</span>')));
   const sb = sayBtn(() => `${word}的${c.c}`, "唸給我聽"); sb.classList.add("bigsay");
-  const p = inkPad({ ch: c.c, st: c.st, hints: false, onPick: ch => {
+  const p = inkPad({ ch: c.c, st: c.st, hints: false, onPick: (ch, h, how) => {
     const ok = ch === c.c; logAns(q, ok, ch);
     if (ok) { p.lock(); r.classList.add("answered"); if (!got) { got = true; const o = knownHit(c.c, word, wh); const n = o ? Math.min(o.n, KNOWN_N) : 0; p.res.innerHTML = `<span class="okmsg">√ 寫對了！</span>` + (o ? (o.n >= KNOWN_N ? `<div class="known">🌟「${nz(c.c)}」收進「我會的字」了！</div>` : `<div class="hint">再答對 ${KNOWN_N - n} 次，就能收進「我會的字」。</div>`) : ""); } }
-    else p.res.innerHTML = `<span class="nomsg">這是「${nz(ch)}」，再想想看。</span>擦掉再寫一󠇡次。`;
+    else p.res.innerHTML = `<span class="nomsg">還不󠇡太對${how ? "：" + how : ""}。</span>再寫一󠇡次。`;
   } });
   const top = el("div", { class: "wwtop" }); top.append(sb, sw); r.append(top, p);
   const s = slide("", head || null, el("div", { class: "inst" }, "聽一󠇢聽，寫出□裡的字。"), r); s.dataset.nofit = "1"; return s;
@@ -1803,7 +1894,7 @@ const VIEWS = {
     if (T === "base") {
       const ms = L.cards.filter(c => must.has(c.c)); const rest = L.cards.filter(c => !must.has(c.c));
       const secs = ms.map(c => ({ group: "必學字", name: c.c, hint: "聽字選字 → 看圖選詞 → 拼出這個󠇡字 → 照著寫 → 看詞寫字", slides: mustSlides(c), seq: true }));
-      secs.push({ name: "寫寫看", hint: "照著左邊的字寫一󠇡次，寫完會辨認你寫的字。", slides: rest.map(c => traceSlide(c, el("div", { class: "mhead" }, '<span class="mstep">寫寫看</span>'))), dotChars: rest.map(c => c.c) });
+      secs.push({ name: "寫寫看", hint: "看左邊的彩色生字，在格子󠇡裡寫一󠇡次。", slides: rest.map(c => traceSlide(c, el("div", { class: "mhead" }, '<span class="mstep">寫寫看</span>'))), dotChars: rest.map(c => c.c) });
       secs.push({ name: "聽字選字", hint: "聽一󠇢聽，選出聽到的字。", slides: rest.map(c => listenSlide(`${c.c}，${c.word}的${c.c}`, [c.c, ...shuffle(L.cards.filter(x => x.c !== c.c).map(x => x.c)).slice(0, 2)], 0, `聽字選字：${c.c}`, { cls: "bigc" })) });
       secs.push({ name: "我會的字", hint: "看詞寫字答對三次的字，會收進這裡。", slides: knownSlides() }, { name: "完成", slides: [finishSlide()] });
       return deck(secs, { submit: true });
@@ -3539,6 +3630,7 @@ function copyrightCard() {
     '<li>課文引用自康軒文教事業《國小國語》第七冊（四年級上學期）；課文大意、段落大意、課文結構及部分題目、例句，依康軒備課資料整理或改寫。著作權屬康軒文教事業及原作者所有。</li>' +
     '<li>彩色生字圖取自「雄::gsyan」網站（顏國雄）的 HTML5 FUN 筆順練習，著作權屬原作者所有。網址：<a href="https://gsyan888.blogspot.com/p/stroke.html" target="_blank" rel="noopener">gsyan888.blogspot.com/p/stroke.html</a></li>' +
     '<li>詞語解釋、字音、部首參考教育部《國語辭典簡編本》《國語小字典》等辭典資料。</li>' +
+    '<li>寫字判斷用的標準筆畫資料取自 Hanzi Writer Data（源自 Make Me a Hanzi，原始字形為文鼎科技 Arphic 字型），依 Arphic Public License 使用。</li>' +
     '<li>背景知識卡插畫、選項圖片與部分例句為本站自製。</li>' +
     '<li>以上內容僅在學校課堂教學必要範圍內使用。課文全文與彩色生字圖已加密，只開放給網站管理者認識的老師解鎖。權利人如認為本站有不當使用，請透過<button type="button" class="linkbtn openmsg">✉️ 站內信</button>與網站管理者聯絡，將立即處理。</li></ol>';
   return c;
