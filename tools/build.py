@@ -107,12 +107,37 @@ def subset_font(src, chars, out, keep_ivs=False):
     subset.save_font(font, out, opts)
     return os.path.getsize(out)
 
+def read_at(t, i, rules):
+    """t 的第 i 個字（不含 IVS）依規則標出的讀音"""
+    a = zy.apply(t, rules); n = -1
+    for k, c in enumerate(a):
+        if zy.IVS.match(c): continue
+        n += 1
+        if n == i:
+            nx = a[k + 1] if k + 1 < len(a) else ""
+            j = ord(nx) - 0xE01E0 if zy.IVS.match(nx) else 0
+            return zy.READ.get(c, [""])[j]
+    return ""
+def fix_zy(x, rules):
+    """改錯字：錯字標上「正確字」的讀音（如「拂經」的拂標ㄈㄛˊ），讀音相同就不另標"""
+    if isinstance(x, list):
+        for v in x: fix_zy(v, rules)
+    elif isinstance(x, dict):
+        if {"s", "wrong", "ans"} <= set(x) and isinstance(x["s"], str):
+            s, w, a = zy.strip(x["s"]), zy.strip(x["wrong"]), zy.strip(x["ans"])
+            i = s.find(w)
+            if i >= 0 and len(w) == 1 and len(a) == 1:
+                za = read_at(s[:i] + a + s[i + 1:], i, rules); zw = read_at(s, i, rules)
+                if za and za != zw: x["wzy"] = za
+        for v in x.values(): fix_zy(v, rules)
+
 def build_lesson(lid, key):
     src = os.path.join(ROOT, "lessons_src", lid)
     L = load_py(os.path.join(src, "lesson.py"), f"lesson{lid}").LESSON
     rules = load_py(os.path.join(src, "zyrules.py"), f"zyrules{lid}").RULES
     art = load_py(os.path.join(src, "art.py"), f"art{lid}").ART
     D = annotate(L, rules)
+    fix_zy(D, rules)
     # 課文
     text = [x for x in open(os.path.join(PRIV, f"text{lid}.txt"), encoding="utf-8").read().split("\n") if x.strip()]
     words = [w["w"] for w in L["words"]]

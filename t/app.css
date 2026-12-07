@@ -1095,7 +1095,7 @@ html.proj .cslide.teach .cpic .pic, .cslide.teach .cpic .pic { width: 100%; bord
 .zcard { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 4px 12px; border: 2px dashed #b9c3c0; border-radius: 14px; background: #f7f9f8; text-align: left; font: inherit; color: inherit; }
 .zcard .zh { font-size: 1.5em; width: 1.9em; flex: none; display: grid; place-items: center; }
 .zcard .zh .pic { width: 64px; height: 48px; border-radius: 6px; }
-.zcard .zw { font-family: var(--zf), var(--cjk); font-size: 1.35em; letter-spacing: .08em; }
+.zcard .zw { font-family: var(--cjk); font-size: 1.35em; letter-spacing: .08em; }
 .zcard .zx { font-family: var(--ui); font-size: 1.3em; color: #9aa6a3; }
 .zcard:not(.open) .zw, .zcard.open .zx { display: none; }
 .zcard.open { border-style: solid; background: #eef6f4; border-color: #bcd6d1; }
@@ -1141,7 +1141,7 @@ html.proj .zpat .tc { color: #ffb37a; }
 .wpics .pic { width: 100%; height: auto; border-radius: 12px; border: 2px solid var(--line); display: block; }
 .wbody { display: grid; gap: 14px; align-content: start; }
 .whead { display: flex; align-items: center; gap: 10px; }
-.wword { font-family: var(--zf), var(--cjk); font-size: 2.4em; letter-spacing: .1em; color: var(--accent); }
+.wword { font-family: var(--cjk); font-size: 2.4em; letter-spacing: .1em; color: var(--accent); }
 .wrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .wrow .wi { font-size: 1.4em; }
 .wrow .fpk { text-align: left; }
@@ -1162,7 +1162,7 @@ html.proj .wex .kw { color: #ffb37a; }
 .famk:not(.open) .fch, .famk:not(.open) .fm, .famk.open .fq { display: none; }
 .famk.open { border-style: solid; background: #eef6f4; }
 .famk.from { background: #fff4d6; border-color: #e0b400; }
-.poem { display: grid; gap: 6px; justify-items: center; font-family: var(--zf), var(--cjk); font-size: 1.9em; line-height: 1.9; }
+.poem { display: grid; gap: 6px; justify-items: center; font-family: var(--cjk); font-size: 1.9em; line-height: 1.9; }
 .poem .pz { display: inline-block; padding: 0 2px; border-radius: 50%; border: 3px solid transparent; }
 .poem .pz.fm { cursor: pointer; }
 .poem .pz.circ { border-color: #e0453a; }
@@ -1171,7 +1171,7 @@ html.proj .wex .kw { color: #ffb37a; }
 .cmpk .cch { font-family: var(--lf), var(--cjk); font-size: 5em; line-height: 1.1; }
 .cmpk .cf { font-family: var(--lf), var(--cjk); font-size: 1.8em; }
 .cmpk .diff { color: #e0453a; font-weight: inherit; }
-.cmpk .cws { font-family: var(--zf), var(--cjk); font-size: 1.4em; }
+.cmpk .cws { font-family: var(--cjk); font-size: 1.4em; }
 .wpics.two .pic { max-height: 245px; object-fit: contain; background: #eef6fb; }
 .poem .pline { white-space: nowrap; }
 .cteach { position: relative; }
@@ -1187,7 +1187,7 @@ html.proj .wex .kw { color: #ffb37a; }
 .pbrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pbn { color: var(--muted); font-family: var(--ui); }
 .pq .qn { font-size: 1.2em; color: var(--accent); margin-right: .3em; }
-.lopt.lword { font-family: var(--zf), var(--cjk); font-size: 2em; min-width: 5em; }
+.lopt.lword { font-family: var(--cjk); font-size: 2em; min-width: 5em; }
 .bigpic .pic { width: min(360px, 40vw); height: auto; border-radius: 14px; display: block; margin: 0 auto; }
 .zcards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .zcard .zw { font-size: 1.45em; }
@@ -1214,8 +1214,8 @@ html.proj .cslide.teach .cimg .row img { width: 170px; }
 .wex .kw, .wbody .kw { font-size: 1em; }
 .wword { font-size: 2.2em; }
 /* 字族卡：字帶注音、造詞 */
-.famk .fch { font-family: var(--zf), var(--cjk); font-size: 2.4em; }
-.famk .fws { grid-column: 1 / -1; font-family: var(--zf), var(--cjk); font-size: 1.3em; color: #1f2a28; }
+.famk .fch { font-family: var(--cjk); font-size: 2.4em; }
+.famk .fws { grid-column: 1 / -1; font-family: var(--cjk); font-size: 1.3em; color: #1f2a28; }
 .famk:not(.open) .fws { display: none; }
 /* 學生畫面：上一個在交給老師左邊 */
 .nav.prevr { margin-left: auto; }
@@ -1224,7 +1224,7 @@ html.proj .cslide.teach .cimg .row img { width: 170px; }
 .dbslide .dblist { font-size: 1.35em; line-height: 2.1; }
 .dbslide .dblist li { margin-bottom: .4em; }
 /* 改錯字 */
-.fixline .fz { display: inline-block; cursor: pointer; border: 3px solid transparent; border-radius: 50%; padding: 0 2px; font-family: var(--zf), var(--cjk); }
+.fixline .fz { display: inline-block; cursor: pointer; border: 3px solid transparent; border-radius: 50%; padding: 0 2px; font-family: var(--cjk); }
 .fixline .fz.circ { border-color: #e0453a; }
 .fixw[hidden] { display: none; }
 /* 寫寫看範字用彩字 */
@@ -1282,7 +1282,7 @@ html.proj .cslide.teach .cimg .row img { width: 6.5em; }
 .fpthead .pic { width: 100%; border-radius: 14px; background: #eef3f7; }
 .fptcol { font-size: 1.3em; font-weight: 700; }
 .fptrow { color: #d4561c; font-weight: 700; }
-.fptbody { font-family: var(--zf), var(--cjk); font-size: 1.25em; line-height: 2.1; margin: .6em 0; }
+.fptbody { font-family: var(--cjk); font-size: 1.25em; line-height: 2.1; margin: .6em 0; }
 .fptbody .fpk { display: inline-block; width: auto; min-width: 4em; vertical-align: middle; }
 .fptnav { display: flex; gap: 14px; align-items: center; justify-content: space-between; font-size: 22px; }
 .bgtop .bgimg { width: 100%; margin: 0; }
@@ -1299,7 +1299,7 @@ html.proj .cslide.teach .cimg .row img { width: 6.5em; }
 .bgtx .bgtext { font-size: 1.25em; line-height: 1.75; }
 .qpop { display: grid; gap: .6em; padding-top: .4em; }
 .qpopn { font-size: 1.2em; color: #c0461a; font-weight: 700; }
-.qpopt { font-family: var(--zf), var(--cjk); font-size: 1.45em; line-height: 2; }
+.qpopt { font-family: var(--cjk); font-size: 1.45em; line-height: 2; }
 .bgt { font-size: 1.15em; margin: 0 0 .3em; }
 .bgtop { grid-template-columns: minmax(0, 32%) minmax(0, 1fr); }
 .bgq { margin-top: .3em; }
@@ -1403,6 +1403,16 @@ html.proj .cslide.teach .cimg .row img { width: 6.5em; }
 .cp2 .zk { font-size: calc(var(--kh, 56px) * .58); }
 .cp2 .ztones .zk { font-size: calc(var(--kh, 56px) * .62); }
 .zcr .hwcv canvas { width: clamp(120px, calc(100vh - 440px), 220px); height: clamp(120px, calc(100vh - 440px), 220px); }
+
+/* 改錯字：錯字標正確字的注音（注音字型沒有這個讀音，另外排一欄直式注音） */
+.fixline .fz.fzw { display: inline-flex; align-items: center; gap: 0; }
+.fixline .fzw .fzc { font-family: var(--nz); }
+.fixline .fzw .fzz { display: inline-flex; align-items: center; font-family: var(--nz); font-size: .3em; line-height: 1; margin-left: .1em; }
+.fixline .fzw .zs { display: flex; flex-direction: column; align-items: center; }
+.fixline .fzw .zs i { font-style: normal; display: block; line-height: 1.05; }
+.fixline .fzw .zs i.zl { line-height: .6; }
+.fixline .fzw .zt { font-size: .9em; margin-left: .05em; }
+html.zy-off .fixline .fzw .fzz { display: none; }
 
 
 .lockp{display:block;padding:14px 18px;border:2px dashed #c9b28a;border-radius:12px;background:#fffaf0;color:#6b5a3a;line-height:1.8}

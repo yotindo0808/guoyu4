@@ -1494,6 +1494,11 @@ function backBtn() {
   return b;
 }
 
+function zyCol(z) {
+  /* 直式注音：符號由上往下排，二三四聲標在右側，輕聲點在上方 */
+  const lt = z.startsWith("˙"), b = z.replace(/^˙/, ""), t = /[ˊˇˋ]$/.test(b) ? b.slice(-1) : "", sy = t ? b.slice(0, -1) : b;
+  return `<span class="zs">${lt ? '<i class="zl">˙</i>' : ""}${[...sy].map(c => `<i>${c}</i>`).join("")}</span>${t ? `<span class="zt">${t}</span>` : ""}`;
+}
 /* ── 改錯字：先在句子󠇡裡按出錯字（圈起來），再寫出正確的字 ── */
 function fixSlide(x) {
   const id = qid(`改錯字（找錯字）：${plainText(x.s)}`); let found = false;
@@ -1502,7 +1507,9 @@ function fixSlide(x) {
   const pw = el("div", { class: "fixw", hidden: "" }); pw.append(el("div", { class: "inst" }, "寫出正確的字："), p);
   const wrong = plainText(x.wrong);
   GR(x.s).forEach(g => { const ch = g[0]; if (/[，。、！？：；「」]/.test(ch)) { line.append(g); return; }
-    const b = el("span", { class: "fz" }, g); b.onclick = () => { if (found) return;
+    const b = el("span", { class: "fz" }, g);
+    if (ch === wrong && x.wzy) { b.classList.add("fzw"); b.innerHTML = `<span class="fzc">${ch}</span><span class="fzz" aria-hidden="true">${zyCol(x.wzy)}</span>`; }
+    b.onclick = () => { if (found) return;
       if (ch === wrong) { found = true; b.classList.add("circ"); msg.innerHTML = '<span class="okmsg">√ 找到了！</span>'; if (!proj()) logAns(id, true, ch); pw.hidden = false; }
       else { msg.innerHTML = `<span class="nomsg">「${ch}」沒有寫錯，再找找看。</span>`; b.classList.add("shake"); setTimeout(() => b.classList.remove("shake"), 400); if (!proj()) logAns(id, false, ch); } };
     line.append(b); });
