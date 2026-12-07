@@ -1120,7 +1120,7 @@ async function hwJudge(ch, ink, w, h, o = {}) {
   return { ok, how: ok ? "" : (list[0] ? `看起來像「${list[0]}」` : "認不出來，寫清楚一點"), list, shape: true };
 }
 function writeTask(c, onDone, o = {}) {
-  const q = qid(`寫國字：${c.c}`); const box = el("div", { class: "ptask" });
+  const q = qid(o.q || `寫國字：${c.c}`); const box = el("div", { class: "ptask" });
   const size = o.size || Math.max(160, Math.min(240, Math.floor(innerHeight * .27)));
   const cv = el("canvas", { width: String(size * 2), height: String(size * 2), "aria-label": "寫字格，用手指或觸控筆寫" }); cv.style.width = cv.style.height = size + "px"; cv.style.touchAction = "none";
   const g = cv.getContext("2d"); g.scale(2, 2); const sk = document.createElement("canvas"); sk.width = sk.height = size; const sg = sk.getContext("2d");
@@ -1152,7 +1152,7 @@ function writeTask(c, onDone, o = {}) {
   const chk = el("button", { type: "button", class: "btn solid" }, "檢查"); chk.onclick = check;
   const clr = el("button", { type: "button", class: "btn" }, "擦掉"); clr.onclick = () => { clearAll(); res.innerHTML = ""; };
   const gd = el("button", { type: "button", class: "btn" }, "提示"); gd.onclick = () => { if (done) return; hint = Math.min(2, hint + 1); logHint(q); gd.textContent = hint === 1 ? "再一個提示" : "提示"; gd.disabled = hint >= 2; clearAll(); res.innerHTML = '<span class="hint">照著淡淡的字寫，再按「檢查」。</span>'; };
-  box.append(el("div", { class: "phead" }, "① 寫國字"), cv, tools(chk, clr, gd), res); return box;
+  if (o.head !== "") box.append(el("div", { class: "phead" }, o.head || "① 寫國字")); box.append(cv, tools(chk, clr, gd), res); box.reveal = () => { done = true; box.classList.add("pdone"); res.innerHTML = `<span class="okmsg">答案：<span class="nozy">${c.c}</span></span>`; }; return box;
 }
 const ZY_KEYS = [["ㄅ", "ㄆ", "ㄇ", "ㄈ", "ㄉ", "ㄊ", "ㄋ", "ㄌ"], ["ㄍ", "ㄎ", "ㄏ", "ㄐ", "ㄑ", "ㄒ", "ㄓ", "ㄔ"], ["ㄕ", "ㄖ", "ㄗ", "ㄘ", "ㄙ", "ㄧ", "ㄨ", "ㄩ"], ["ㄚ", "ㄛ", "ㄜ", "ㄝ", "ㄞ", "ㄟ", "ㄠ", "ㄡ"], ["ㄢ", "ㄣ", "ㄤ", "ㄥ", "ㄦ"]];
 const ZY_TONES = [["ˉ", "一聲"], ["ˊ", "二聲"], ["ˇ", "三聲"], ["ˋ", "四聲"], ["˙", "輕聲"]];
@@ -1177,7 +1177,13 @@ function zhuyinTask(c, onDone, o = {}) {
     wrong++; const sameSym = bare(v) === bare(target);
     res.innerHTML = `<span class="nomsg">${sameSym ? "符號對了，聲調再聽聽看。" : "拼音不太對，再聽一次。"}</span>` + (wrong >= 2 && !sameSym ? `<div class="tipch">提示：有 ${[...bare(target)].length} 個符號。</div>` : "");
   };
-  paint(); const top = el("div", { class: "zansrow" }); top.append(ans, back, ok); if (o.head !== "") box.append(el("div", { class: "phead" }, o.head || "② 拼注音")); box.append(top, kb, res); box.reveal = () => { done = true; box.classList.add("pdone"); ans.innerHTML = target.startsWith("˙") ? `<span class="zt">˙</span>${target.slice(1)}` : target; }; return box;
+  /* 逐步提示（o.hints）：第一次露出第一個符號，第二次露出全部符號（不含聲調），聲調要自己選 */
+  let hint = 0; const hintLine = el("div", { class: "zhint", "aria-live": "polite" });
+  const hb = el("button", { type: "button", class: "btn" }, "提示");
+  hb.onclick = () => { if (done) return; hint = Math.min(2, hint + 1); logHint(q); const sy = [...bare(target)];
+    hintLine.innerHTML = `提示：<b>${hint === 1 ? sy[0] + "＿".repeat(sy.length - 1) : sy.join("")}</b>` + (hint === 2 ? "　聲調要自己選" : "");
+    hb.textContent = hint === 1 ? "再一個提示" : "提示"; hb.disabled = hint >= 2; };
+  paint(); const top = el("div", { class: "zansrow" }); top.append(ans, back, ok); if (o.hints) top.append(hb, hintLine); if (o.head !== "") box.append(el("div", { class: "phead" }, o.head || "② 拼注音")); box.append(top, kb, res); box.reveal = () => { done = true; box.classList.add("pdone"); ans.innerHTML = target.startsWith("˙") ? `<span class="zt">˙</span>${target.slice(1)}` : target; }; return box;
 }
 function radicalTask(c, onDone) {
   const q = qid(`選部首：${c.c}`); const box = el("div", { class: "ptask" }); const res = el("div", { class: "pres", "aria-live": "polite" });

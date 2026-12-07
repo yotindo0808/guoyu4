@@ -1461,3 +1461,36 @@ html.zy-off .fixline .fzw .fzz { display: none; }
 .zcol3 .zcard .zw { white-space: normal; font-size: 1.75em; }
 .zcol3 .zcard .zh { font-size: 1.3em; width: 1.3em; }
 .zcol3 .zcard .zh .pic { width: 52px; height: 40px; }
+
+/* ── 語詞投影卡：回答提問收進左欄圖片下的問號按鈕 ── */
+.wleft { display: grid; gap: 14px; align-content: start; }
+.wqwrap { display: grid; gap: 10px; justify-items: start; }
+.wqbtn { min-width: 0; min-height: 0; width: 60px; height: 60px; padding: 0; font-size: 30px; border-radius: 50%; }
+.wqbtn.on { background: #fff4d6; border-color: #e0b400; }
+.wqpop { width: 100%; background: #fffdf6; border: 3px solid #e0b400; border-radius: 14px; padding: 10px 12px; box-shadow: 0 8px 20px rgba(0,0,0,.25); color: #1f2a28; animation: zpin .18s ease-out; }
+.wqpop[hidden] { display: none; }
+.wqpop .pqi { font-size: .82em; padding: 6px 4px; border: 0; background: none; min-height: 0; }
+.wqpop .pqi + .pqi { border-top: 1px dashed #d8c98d; }
+html.proj .wqpop .pqi, .wqpop .pqi { font-size: 26px !important; display: flex; gap: 10px; align-items: baseline; grid-template-columns: none; line-height: 1.6; }
+html.proj .wqpop .qn, .wqpop .qn { font-size: 1em !important; width: auto; min-width: 0; flex: none; }
+.fixsay { display: flex; align-items: center; gap: 12px; }
+.zhint { font-size: 1.15em; color: #8a5a00; background: #fff4d6; border: 1.5px dashed #e0b400; border-radius: 10px; padding: 4px 12px; justify-self: center; }
+.zhint:empty { display: none; }
+
+/* ── 照樣寫三種難度 ── */
+.cpseg { display: flex; justify-content: center; gap: 0; margin: 4px auto; }
+.cpseg button { font: inherit; font-size: 1em; padding: 6px 16px; border: 2px solid var(--line); background: #fff; color: #1f2a28; cursor: pointer; }
+.cpseg button:first-child { border-radius: 12px 0 0 12px; } .cpseg button:last-child { border-radius: 0 12px 12px 0; }
+.cpseg button + button { border-left: 0; }
+.cpseg button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.cplvb { display: grid; gap: 12px; justify-items: center; }
+.cpline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+.cpslot { font: inherit; min-width: 3.2em; padding: 2px 10px; border: 2px dashed #b9c3c0; border-radius: 10px; background: #f7f9f8; color: #1f2a28; }
+.cpslot.full { border-style: solid; }
+.cpslot.b1 { background: #fde2e2; border-color: #e8a0a0; } .cpslot.b2 { background: #ddeefc; border-color: #8fb3e8; }
+.cpslot.b3 { background: #e2f4df; border-color: #9bcf92; } .cpslot.b4 { background: #fff1c9; border-color: #e0b400; }
+.cpcols { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.cpcol { display: grid; gap: 8px; justify-items: stretch; min-width: 7em; }
+.cpcol .blk { text-align: center; padding: 2px 8px; border-radius: 8px; font-size: .85em; }
+.cpcol .blk.b1 { background: #fde2e2; } .cpcol .blk.b2 { background: #ddeefc; } .cpcol .blk.b3 { background: #e2f4df; } .cpcol .blk.b4 { background: #fff1c9; }
+.cpcol .chip.sel { outline: 3px solid var(--accent); }
