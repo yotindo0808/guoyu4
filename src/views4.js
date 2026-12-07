@@ -842,12 +842,6 @@ const VIEWS = {
 
   review() {
     const T = tier();
-    if (T === "base") {
-      const s = L.rvb.map((x, i) => x.pics ? picSlide(x.q, x.pics, 0, `綜合練習${i + 1}`, { auto: true }) : listenSlide(x.say, x.opts, 0, `綜合練習${i + 1}`, { cls: "bigc", stem: el("div", { class: "stem" }, mk(x.q)) }));
-      return deck([{ name: "聽題點選", hint: "聽題目，按出答案。", slides: s }, { name: "完成", slides: [finishSlide()] }], { submit: true });
-    }
-    /* 照試卷原題出題，依大題分節 */
-    const ZY = t => `<span class="ui zyk">${t}</span>`;
     /* 題庫抽題：每一大題有 pick 時，學生每次抽 pick 題；同一台平板先出還沒做過的題目，全部做過再重新輪（投影時全部顯示） */
     const drawItems = E => {
       const all = E.items.map((x, i) => Object.assign({ _no: i + 1 }, x));
@@ -859,6 +853,12 @@ const VIEWS = {
       try { localStorage.setItem(key, JSON.stringify(seen.concat(pick.map(x => x._no)))); } catch (e) {}
       return pick;
     };
+    if (T === "base") {
+      const s = drawItems({ type: "rvb", pick: L.rvbPick, items: L.rvb }).map((x, i) => x.pics ? picSlide(x.q, x.pics, 0, `綜合練習#${x._no}`, { auto: true }) : listenSlide(x.say, x.opts, 0, `綜合練習#${x._no}`, { cls: "bigc", stem: el("div", { class: "stem" }, mk(x.q)) }));
+      return deck([{ name: "聽題點選", hint: "聽題目，按出答案。", slides: s }, { name: "完成", slides: [finishSlide()] }], { submit: true });
+    }
+    /* 照試卷原題出題，依大題分節 */
+    const ZY = t => `<span class="ui zyk">${t}</span>`;
     const secs = L.exam.map(E0 => {
       const E = Object.assign({}, E0, { items: drawItems(E0) });
       const k = E.sec; let sl = [];

@@ -512,3 +512,4 @@ import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "..", "tools"))
 import exambank as _eb
 _eb.build(LESSON, FIX_MORE, CIRCLE_MORE, OWN_MORE)
+_eb.build_base(LESSON)
