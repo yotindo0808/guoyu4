@@ -128,7 +128,7 @@ function ynSlide(stemHtml, ans, label, labels = ["用得對", "用得不對"]) {
 function inkPad(o) {
   const box = el("div", { class: "ipad" }); const size = Math.max(170, Math.min(260, Math.floor(innerHeight * .32)));
   const cv = el("canvas", { width: String(size * 2), height: String(size * 2), "aria-label": "寫字格，用手指或觸控筆寫" }); cv.style.width = cv.style.height = size + "px"; cv.style.touchAction = "none";
-  const g = cv.getContext("2d"); g.scale(2, 2); let ink = [], stroke = null, t0 = 0, hint = 0;
+  const g = cv.getContext("2d"); g.scale(2, 2); let ink = [], stroke = null, t0 = 0, hint = 0, fails = 0;
   const FONT = `${size * .8}px "L${cur.lesson}", "IansuiUI", serif`;
   const base = () => {
     g.clearRect(0, 0, size, size); g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
@@ -157,13 +157,14 @@ function inkPad(o) {
     /* 有指定要寫的字：字形要先過關（筆畫數、每一筆的位置），過關才列出候選字讓學生點自己寫的字 */
     if (o.ch) {
       cands.innerHTML = '<span class="hint">檢查中……</span>';
-      const r = await hwJudge(o.ch, ink, size, size);
-      if (!r.shape) { cands.innerHTML = ""; o.onPick("（字形不工整）", hint, r.how); ink = []; t0 = 0; base(); return; }
+      const lenient = fails >= HW_LENIENT_AFTER;
+      const r = await hwJudge(o.ch, ink, size, size, { lenient });
+      if (!r.shape) { fails++; cands.innerHTML = fails === HW_LENIENT_AFTER ? '<span class="hint">已經寫了三次，下一次會放寬一點，寫清楚就好。</span>' : ""; o.onPick("（字形不工整）", hint, r.how); ink = []; t0 = 0; base(); return; }
       if (!r.list) { cands.innerHTML = ""; o.onPick(o.ch, hint, ""); return; }
       const list = r.list.slice(0, 5);
       if (!list.length) { cands.innerHTML = '<span class="hint">電腦認不出來，擦掉再寫一次。</span>'; return; }
       cands.innerHTML = ""; cands.append(el("span", { class: "hint" }, "你寫的是哪一個字？按一下："));
-      list.forEach(c => { const b = el("button", { type: "button", class: "chip big" }, nz(c)); b.onclick = () => o.onPick(c, hint, c === o.ch ? "" : `你選的是「${c}」`); cands.append(b); });
+      list.forEach(c => { const b = el("button", { type: "button", class: "chip big" }, nz(c)); b.onclick = () => { if (c !== o.ch) fails++; o.onPick(c, hint, c === o.ch ? "" : `你選的是「${c}」`); }; cands.append(b); });
       return;
     }
     cands.innerHTML = '<span class="hint">看看你寫的是哪一個字……</span>';

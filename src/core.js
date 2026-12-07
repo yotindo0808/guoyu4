@@ -384,7 +384,7 @@ function traceDialog(c) {
     if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子裡寫字。</span>'; return; }
     res.innerHTML = '<span class="hint">檢查中……</span>'; tries++;
     let ok = null, how = "";
-    try { const r = await hwJudge(c.c, ink, size, size); ok = r.ok; how = r.how; }
+    try { const r = await hwJudge(c.c, ink, size, size, { lenient: tries > HW_LENIENT_AFTER }); ok = r.ok; how = r.how; }
     catch (e) { const o = overlap(); ok = o.cover >= .55 && o.prec >= .7; how = ok ? "" : (o.cover < .55 ? "有些筆畫好像沒寫到" : "有些筆畫寫到格子外面了"); }
     if (!proj()) logAns(qid(`生字寫寫看：${c.c}`), ok, ok ? c.c : how || "寫錯");
     res.innerHTML = ok ? `<span class="okmsg">√ 寫對了！${guide ? "試試看拿掉範字再寫一次。" : "你不看範字也寫得出來！"}</span>` : `<span class="nomsg">還不太對${how ? "：" + how : ""}。擦掉再寫一次。</span>` + (tries >= 2 && !guide ? '<div class="tipch">提示：可以先打開範字描一次。</div>' : "");
@@ -1108,10 +1108,13 @@ function shapeCheck(ch, ink) {
   return { ok, how: ok ? "" : (sc.cover < INK_OK.cover ? "有些筆畫好像沒寫到，寫清楚一點" : "有些筆畫寫歪了或多寫了，寫清楚一點") };
 }
 /* 寫字判斷：字形先要過關（基本的工整），再看手寫辨識的候選字（前五個）有沒有這個字；連不上辨識時只看字形 */
-async function hwJudge(ch, ink, w, h) {
-  const sh = shapeCheck(ch, ink);
+/* 同一個字連續三次沒過關，第四次起放寬：不檢查字形，回到最早的判斷（辨識的前五個候選字有這個字就算對／讓學生點選） */
+const HW_LENIENT_AFTER = 3;
+async function hwJudge(ch, ink, w, h, o = {}) {
+  const sh = o.lenient ? { ok: true, how: "" } : shapeCheck(ch, ink);
   let list = null; try { list = (await hwRecognize(ink, w, h)).filter(x => [...x].length === 1); } catch (e) { list = null; }
   if (!sh.ok) return { ok: false, how: sh.how, list, shape: false };
+  if (!list && o.lenient) { const sc = inkScore(ch, ink); const ok = sc.cover >= INK_OK.cover && sc.prec >= INK_OK.prec; return { ok, how: ok ? "" : "寫清楚一點", list, shape: ok }; }
   if (!list) return { ok: true, how: "", list, shape: true };
   const ok = list.slice(0, 5).includes(ch);
   return { ok, how: ok ? "" : (list[0] ? `看起來像「${list[0]}」` : "認不出來，寫清楚一點"), list, shape: true };
@@ -1139,11 +1142,12 @@ function writeTask(c, onDone, o = {}) {
     if (done) return; if (!ink.length) { res.innerHTML = '<span class="nomsg">先在格子裡寫字。</span>'; return; }
     res.innerHTML = '<span class="hint">檢查中……</span>';
     let ok = null, how = "";
-    try { const r = await hwJudge(c.c, ink, size, size); ok = r.ok; how = r.how; }
+    const lenient = wrong >= HW_LENIENT_AFTER;
+    try { const r = await hwJudge(c.c, ink, size, size, { lenient }); ok = r.ok; how = r.how; }
     catch (e) { const o = inkOverlap(c.c, sg, size); ok = o.cover >= .55 && o.prec >= .7; how = ok ? "" : (o.cover < .55 ? "有些筆畫好像沒寫到" : "有些筆畫寫到格子外面了"); }
-    logAns(q, ok, ok ? c.c : how || "寫錯");
+    logAns(q, ok, ok ? c.c + (lenient ? "（放寬判斷）" : "") : how || "寫錯");
     if (ok) { done = true; box.classList.add("pdone"); res.innerHTML = '<span class="okmsg">√ 寫對了！</span>'; onDone(); }
-    else { wrong++; res.innerHTML = `<span class="nomsg">還不太對${how ? "：" + how : ""}。</span>擦掉再寫一次。` + (wrong >= 2 && hint < 2 ? '<div class="tipch">可以按「提示」，看看字的一部分。</div>' : ""); clearAll(); }
+    else { wrong++; res.innerHTML = `<span class="nomsg">還不太對${how ? "：" + how : ""}。</span>擦掉再寫一次。` + (wrong === HW_LENIENT_AFTER ? '<div class="tipch">已經寫了三次，下一次會放寬一點，寫清楚就好。</div>' : wrong >= 2 && hint < 2 ? '<div class="tipch">可以按「提示」，看看字的一部分。</div>' : ""); clearAll(); }
   };
   const chk = el("button", { type: "button", class: "btn solid" }, "檢查"); chk.onclick = check;
   const clr = el("button", { type: "button", class: "btn" }, "擦掉"); clr.onclick = () => { clearAll(); res.innerHTML = ""; };
