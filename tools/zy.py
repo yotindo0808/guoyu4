@@ -34,7 +34,7 @@ def auto_sandhi(t):
         nxt = t[i + 1] if i + 1 < len(t) else ""
         prv = t[i - 1] if i else ""
         if c == "一":
-            if not nxt or nxt not in READ or nxt in NUM or prv in NUM or prv in "統唯單專之" or nxt in "月日號樓": continue
+            if not nxt or nxt not in READ or nxt in NUM or prv in NUM or (prv and prv in "統唯單專之") or nxt in "月日號樓": continue
             pick[i] = "ㄧˊ" if tone(READ[nxt][0]) == 4 else "ㄧˋ"
         else:
             if nxt in READ and tone(READ[nxt][0]) == 4: pick[i] = "ㄅㄨˊ"

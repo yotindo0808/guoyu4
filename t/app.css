@@ -1414,6 +1414,54 @@ html.proj .cslide.teach .cimg .row img { width: 6.5em; }
 .fixline .fzw .zt { font-size: .9em; margin-left: .05em; }
 html.zy-off .fixline .fzw .fzz { display: none; }
 
+/* ── 投影生字卡（2026-12-07 老師意見）：左欄圖示同一排；右側造詞一欄三個、字放大，按詞語在右半跳出浮動視窗 ── */
+.cicons { justify-content: center; gap: 8px; flex-wrap: nowrap; }
+.cicons .btn, .cicons .stepbtn, .cicons .zxjump { min-width: 0; min-height: 0; width: 52px; height: 52px; padding: 0; font-size: 1.15em; display: grid; place-items: center; }
+.cicons .say { width: 44px; height: 44px; }
+.cteach2 { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+.cteach2 .zleft { display: grid; gap: 14px; align-content: start; }
+.cteach2 .znet { display: block; }
+.zcol3 { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.zcol3 .zcard { min-height: 78px; padding: 6px 14px; }
+.zcol3 .zcard .zw { font-size: 2em; }
+.zcol3 .zcard .zh { font-size: 2em; width: 1.6em; }
+.zcol3 .zcard .zh .pic { width: 72px; height: 54px; }
+.zcol3 .zcard .zx { font-size: 1.8em; }
+.zcard.cur { outline: 4px solid #e0b400; outline-offset: 2px; }
+.cteach2 .zmine { flex-wrap: wrap; }
+.cteach2 .zmine .zin { width: 9em; font-size: 1.4em; }
+.zpop { position: relative; background: #fffdf6; border: 3px solid #e0b400; border-radius: 18px; padding: 18px 20px 20px; box-shadow: 0 10px 28px rgba(0,0,0,.28); display: grid; gap: 12px; justify-items: center; color: #1f2a28; animation: zpin .18s ease-out; }
+.zpop[hidden] { display: none; }
+@keyframes zpin { from { transform: translateY(8px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+.zpop .zpx { position: absolute; top: 8px; right: 8px; min-width: 0; min-height: 0; width: 44px; height: 44px; padding: 0; font-size: 1.1em; }
+.zpimg .pic { width: clamp(180px, 22vw, 300px); height: auto; border-radius: 12px; border: 2px solid var(--line); background: #fff; display: block; }
+.zpimg.zpemo { font-size: clamp(80px, 9vw, 130px); line-height: 1.1; }
+.zpw { font-family: var(--cjk); font-size: 2.4em; letter-spacing: .1em; }
+.zpw .tc { color: #c0392b; }
+.zpexrow { display: flex; align-items: flex-start; gap: 10px; width: 100%; }
+.zpex { margin: 0; font-family: var(--cjk); font-size: 1.6em; line-height: 1.7; text-align: left; }
+.zpex .kw { color: #c0392b; }
+.cteach2 .zleft { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.cteach2 .zmine { gap: 8px; }
+.cteach2 .zmine .zq { font-size: 1.3em; }
+.cteach2 .zmine .zin { width: 7em; min-width: 0; flex: 1 1 7em; font-size: 1.3em; }
+.cteach2 .zmine .btn { min-width: 0; min-height: 0; width: 52px; height: 52px; padding: 0; font-size: 22px; }
+.cicons .btn, .cicons .stepbtn, .cicons .zxjump { font-size: 22px !important; line-height: 1; overflow: hidden; }
+.cicons .mustnote { font-size: 1.4em; }
+.cslide.teach .zcards.zcol3 { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; grid-template-rows: repeat(3, auto); }
+.zcol3 .zcard { min-width: 0; }
+.zcol3 .zcard .zh:has(.pic) { width: auto; }
+.zcol3 .zcard { padding: 6px 10px; gap: 6px; }
+.zcol3 .zcard .zh { font-size: 1.55em; width: 1.4em; }
+.zcol3 .zcard .zh .pic { width: 60px; height: 46px; }
+.zcol3 .zcard .zw { font-size: 1.85em; letter-spacing: .02em; white-space: nowrap; }
+.cteach2 .zmine .zin { flex: 1 1 4em; width: 4em; }
+.cslide.teach:has(.cteach2) { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); }
+.cteach2 { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.zcol3 .zcard .zw { white-space: normal; font-size: 1.75em; }
+.zcol3 .zcard .zh { font-size: 1.3em; width: 1.3em; }
+.zcol3 .zcard .zh .pic { width: 52px; height: 40px; }
+
 
 .lockp{display:block;padding:14px 18px;border:2px dashed #c9b28a;border-radius:12px;background:#fffaf0;color:#6b5a3a;line-height:1.8}
 .lockp .unlockbtn{margin-left:.6em;font-size:.85em}

@@ -183,11 +183,11 @@ function inkPad(o) {
 /* ── 生字教學卡用：造詞卡、跳到字音字形 ── */
 let BACK = null;
 const hlc = (w, ch) => String(w).replace(new RegExp(ch + "[\\u{E0100}-\\u{E01EF}]?", "u"), m => `<b class="tc">${m}</b>`);
-function zcard(x, ch, open) {
+function zcard(x, ch, open, onOpen) {
   const card = el("button", { type: "button", class: "zcard" + (x.k || open ? " open" : "") + (x.k ? " kw" : "") + (x.mine ? " mine" : "") + (x.n ? " chk" : ""), "aria-label": x.k || open ? plainText(x.w) : "翻開詞語" });
   const hint = el("span", { class: "zh" }); if (x.pic) hint.innerHTML = pic(x.pic, ""); else hint.textContent = x.e || "";
   card.append(hint, el("span", { class: "zx" }, "？"), el("span", { class: "zw" }, hlc(x.w, ch)));
-  card.onclick = () => { card.classList.add("open"); if (HAS_TTS) { stopSpeak(); speak(plainText(x.w)); } };
+  card.onclick = () => { card.classList.add("open"); if (HAS_TTS) { stopSpeak(); speak(plainText(x.w)); } if (onOpen) onOpen(card); };
   return card;
 }
 function zxSecName(id) { if (id === "cmp") return "比一比"; if (id === "poly") return "多音字"; return `${id}家族`; }
@@ -559,22 +559,30 @@ const VIEWS = {
         const bjs = el("div", { class: "bjs", hidden: "" });
         N.bj.forEach((t, k) => { if (k) bjs.append(el("span", { class: "plus" }, "＋")); bjs.append(el("span", { class: "bj nozy" + (t.includes("*") ? " rad" : "") }, t.replace("*", ""))); });
         bjBtn.onclick = () => { bjs.hidden = !bjs.hidden; };
-        left.append(bjBtn, bjs);
-        const acts = el("div", { class: "row2" }); acts.append(sayBtn(() => c.c, "唸這個字"));
+        /* 拆一拆、唸字、字音字形連結縮小放同一排；拆開的部件在下面 */
+        const acts = el("div", { class: "row2 cicons" }); acts.append(bjBtn, sayBtn(() => c.c, "唸這個字"));
         const zl = (L.zxlink || {})[c.c];
         if (zl) { const j = el("button", { type: "button", class: "btn zxjump", title: "到字音字形教學", "aria-label": "到字音字形教學" }, "🔗");
           j.onclick = () => { BACK = { tab: "chars", sec: 0, i: ci, c: c.c }; jumpTo("zx", zxSecName(zl)); }; acts.append(j); }
-        left.append(acts);
-        const cp = (L.cpic || {})[c.c];
-        if (cp) { const pb = el("button", { type: "button", class: "cpic", "aria-label": "字義圖，按一下顯示詞語" }, pic(cp[0], ""));
-          const cap = el("span", { class: "cpcap", hidden: "" }, cp[1].split(c.c).join(`<b class="kw">${c.c}</b>`)); pb.append(cap);
-          pb.onclick = () => { cap.hidden = !cap.hidden; }; left.append(pb); }
+        left.append(acts, bjs);
         if (must.has(c.c)) acts.append(el("span", { class: "mustnote" }, "★"));
         /* 右：造詞網（字在前一列、字在後一列），最下面加自己想的詞 */
-        const right = el("div", { class: "cteach" });
+        /* 右：左半是造詞（一欄最多三個，字放大），按一下詞語，右半跳出浮動視窗：示意圖＋例句（例句不配圖） */
+        const right = el("div", { class: "cteach cteach2" });
         const net = el("div", { class: "znet" });
-        const cards = el("div", { class: "zcards" });
-        [...N.f, ...N.b].forEach(x => cards.append(zcard(x, c.c)));
+        const cards = el("div", { class: "zcards zcol3" });
+        const pop = el("div", { class: "zpop", hidden: "" });
+        const showPop = (x, card) => {
+          net.querySelectorAll(".zcard.cur").forEach(k => k.classList.remove("cur")); card.classList.add("cur");
+          const close = el("button", { type: "button", class: "btn zpx", "aria-label": "關閉" }, "✕"); close.onclick = () => { pop.hidden = true; card.classList.remove("cur"); };
+          const img = x.pic ? el("div", { class: "zpimg" }, pic(x.pic, "")) : el("div", { class: "zpimg zpemo" }, x.e || "💡");
+          const wre = new RegExp([...plainText(x.w)].map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\\u{E0100}-\\u{E01EF}]?").join(""), "u");
+          const ex = x.ex ? el("p", { class: "zpex" }, String(x.ex).replace(wre, m => `<b class="kw">${m}</b>`)) : null;
+          const sp = x.ex ? sayBtn(() => x.ex, "唸例句") : null;
+          pop.innerHTML = ""; pop.append(close, img, el("div", { class: "zpw" }, hlc(x.w, c.c)));
+          if (ex) { const row = el("div", { class: "zpexrow" }); row.append(sp, ex); pop.append(row); }
+          pop.hidden = false; };
+        [...N.f, ...N.b].forEach(x => cards.append(zcard(x, c.c, false, card => showPop(x, card))));
         net.append(cards);
         const flipAll = el("button", { type: "button", class: "btn stepbtn", "aria-label": "全部翻開", title: "全部翻開" }, "👀");
         flipAll.onclick = () => { const ks = [...net.querySelectorAll(".zcard:not(.kw):not(.mine)")]; const on = ks.every(x => x.classList.contains("open")); ks.forEach(x => x.classList.toggle("open", !on)); };
@@ -586,11 +594,12 @@ const VIEWS = {
         let pad = null;
         hw.onclick = () => { hwBox.hidden = !hwBox.hidden; if (!hwBox.hidden && !pad) { pad = inkPad({ hints: false, onPick: ch => { inp.value += ch; pad.reset(); } }); hwBox.append(pad); } };
         const doAdd = () => { const w = inp.value.trim(); if (!w) return; if (!w.includes(c.c)) { inp.classList.add("bad"); setTimeout(() => inp.classList.remove("bad"), 900); return; }
-          cards.append(zcard({ w, e: "💡", mine: 1 }, c.c, true)); inp.value = ""; };
+          const mx = { w, e: "💡", mine: 1 }; cards.append(zcard(mx, c.c, true, card => showPop(mx, card))); inp.value = ""; };
         add.onclick = doAdd; inp.addEventListener("keydown", e => { if (e.key === "Enter") doAdd(); });
         const clr = el("button", { type: "button", class: "btn stepbtn", "aria-label": "清除", title: "清除" }, "⌫"); clr.onclick = () => { inp.value = inp.value.slice(0, -1); };
         mine.append(el("span", { class: "zq" }, "💬"), inp, clr, hw, add, el("span", { class: "sp" }, ""), flipAll);
-        right.append(net, mine, hwBox);
+        const zl2 = el("div", { class: "zleft" }); zl2.append(net, mine, hwBox);
+        right.append(zl2, pop);
         const g = el("div", { class: "cslide teach" }); g.append(left, right); const sl = slide("", g); sl.dataset.fg = "cteach"; return sl;
       });
       return deck([{ name: "生字", hint: "✂️ 拆一拆 → 翻開詞卡 → 💬 還能造什麼詞？（🔗 到字音字形）", slides, dotChars: L.cards.map(c => c.c) }]);
