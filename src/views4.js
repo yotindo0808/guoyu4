@@ -848,12 +848,24 @@ const VIEWS = {
     }
     /* 照試卷原題出題，依大題分節 */
     const ZY = t => `<span class="ui zyk">${t}</span>`;
-    const secs = L.exam.map(E => {
+    /* 題庫抽題：每一大題有 pick 時，學生每次抽 pick 題；同一台平板先出還沒做過的題目，全部做過再重新輪（投影時全部顯示） */
+    const drawItems = E => {
+      const all = E.items.map((x, i) => Object.assign({ _no: i + 1 }, x));
+      if (proj() || !E.pick || all.length <= E.pick) return all;
+      const key = `exseen:${L.id}:${E.type}:${String(load("who") || "").trim() || "_"}`; let seen = [];
+      try { seen = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { seen = []; }
+      let fresh = all.filter(x => !seen.includes(x._no)); if (fresh.length < E.pick) { seen = []; fresh = all.slice(); }
+      const pick = shuffle(fresh).slice(0, E.pick).sort((a, b) => a._no - b._no);
+      try { localStorage.setItem(key, JSON.stringify(seen.concat(pick.map(x => x._no)))); } catch (e) {}
+      return pick;
+    };
+    const secs = L.exam.map(E0 => {
+      const E = Object.assign({}, E0, { items: drawItems(E0) });
       const k = E.sec; let sl = [];
       if (E.type === "wz") sl = E.items.map((it, n) => {
         const tgt = it.ask === "zy" ? `「${nz(it.t)}」` : `「${ZY(it.t)}」`;
         const stem = el("div", { class: "stem big-line" }, `${n + 1}. ${it.pre}${tgt}${it.post}`);
-        const lab = `${k}${n + 1}：${it.pre}${it.t}${it.post}`;
+        const lab = `${k}#${(typeof it !== "undefined" ? it : x)._no}：${it.pre}${it.t}${it.post}`;
         /* 寫注音、寫國字都可以按「提示」逐步看提示（第一次一部分、第二次全部） */
         if (it.ask === "zy") { const t = zhuyinTask({ c: it.t, cz: it.ans }, () => {}, { q: lab, hints: true, head: "" }); const s = slide("exzy", kick(k), el("div", { class: "inst" }, "寫出「」裡的注音。"), stem, t); s.dataset.nofit = "1"; s.reveal = t.reveal; return s; }
         const card = L.cards.find(c => c.c === it.ans) || { c: it.ans, st: "" };
@@ -861,16 +873,16 @@ const VIEWS = {
         const s = slide("exzy", kick(k), el("div", { class: "inst" }, "寫出「」裡注音的國字。"), stem, w); s.dataset.nofit = "1"; s.reveal = w.reveal; return s; });
       else if (E.type === "fix") sl = E.items.map(x => { const s = fixSlide(x); const kk = s.querySelector(".kicker"); if (kk) kk.textContent = k; return s; });
       else if (E.type === "mean") { const box = `<div class="exbox">${E.box.join("<br>")}</div>`;
-        sl = E.items.map((x, n) => { const c = choiceQ(`${box}${n + 1}. ${x.s.replace(E.w || "代表", `<b class="kw">${E.w || "代表"}</b>`)}`, ["①", "②"], x.ans, `${k}${n + 1}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; }); }
+        sl = E.items.map((x, n) => { const c = choiceQ(`${box}${n + 1}. ${x.s.replace(E.w || "代表", `<b class="kw">${E.w || "代表"}</b>`)}`, ["①", "②"], x.ans, `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; }); }
       else if (E.type === "zyword") sl = E.items.map((it, n) => {
         /* 只考造詞：字和注音都給，用這個字造一個詞（老師意見：寫注音已經和「寫國字或注音」重複） */
-        const lab = `${k}${n + 1}：${it.c}（造詞）`;
+        const lab = `${k}#${(typeof it !== "undefined" ? it : x)._no}：${it.c}（造詞）`;
         const p = produce({ modes: ["write", "type", "say"], label: lab, answer: it.ref, check: v => !v.includes(it.c) ? { st: "no", msg: `要用到「${it.c}」` } : (v === it.ref ? { st: "ok" } : { st: "check", msg: "老師會再確認這個詞" }) });
         const s = slide("", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. <span class="bigc1">${it.c}</span>`), el("div", { class: "inst" }, `用「${nz(it.c)}」造一個詞。`), p); s.reveal = p.reveal; return s; });
-      else if (E.type === "circle") sl = E.items.map((x, n) => { const c = choiceQ(`${n + 1}. ${x.s.replace("{}", "（　　）")}`, x.opts, x.ans, `${k}${n + 1}`); const s = slide("", kick(k), el("div", { class: "inst" }, "選出句子裡適當的詞語。"), sayRow(c), c); s.reveal = c.reveal; return s; });
-      else if (E.type === "fillpick") sl = E.items.map((x, n) => fillPickSlide(x, `${k}${n + 1}`, k));
-      else if (E.type === "mc") sl = E.items.map((x, n) => { const c = choiceQ(`${n + 1}. ${x.q.replace(/[「」]　[「」]/, "「　」")}`, x.opts.map(o => x.zyopts ? o.replace(/「(.+?)」/, (m, z) => `「${ZY(z)}」`) : x.nzopts ? o.replace(/「(.+?)」/, (m, z) => `「${nz(z)}」`) : o), x.ans, `${k}${n + 1}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; });
-      else if (E.type === "copy") sl = E.items.map((x, n) => x.cards ? copyLevelSlide(x, k, n) : (() => { const w = writeBox(`${k}${n + 1}`); w.querySelector("textarea").placeholder = x.stem;
+      else if (E.type === "circle") sl = E.items.map((x, n) => { const c = (x.gen ? choiceShuf : choiceQ)(`${n + 1}. ${x.s.replace("{}", "（　　）")}`, x.opts, ...(x.gen ? [] : [x.ans]), `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), el("div", { class: "inst" }, "選出句子裡適當的詞語。"), sayRow(c), c); s.reveal = c.reveal; return s; });
+      else if (E.type === "fillpick") sl = E.items.map((x, n) => fillPickSlide(x, `${k}#${(typeof it !== "undefined" ? it : x)._no}`, k));
+      else if (E.type === "mc") sl = E.items.map((x, n) => { const c = (x.gen ? choiceShuf : choiceQ)(`${n + 1}. ${x.q.replace(/[「」]　[「」]/, "「　」")}`, x.opts.map(o => x.zyopts ? o.replace(/「(.+?)」/, (m, z) => `「${ZY(z)}」`) : x.nzopts ? o.replace(/「(.+?)」/, (m, z) => `「${nz(z)}」`) : o), ...(x.gen ? [] : [x.ans]), `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; });
+      else if (E.type === "copy") sl = E.items.map((x, n) => x.cards ? copyLevelSlide(x, k, n) : (() => { const w = writeBox(`${k}#${(typeof it !== "undefined" ? it : x)._no}`); w.querySelector("textarea").placeholder = x.stem;
         return slide("", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. ${x.orig}`), el("div", { class: "stem big-line" }, `• ${x.stem}`), w, refBox(esc(x.ref))); })());
       else if (E.type === "own") sl = E.items.map((x, n) => { const w = writeBox(`${k}：${x.pat}`);
         return slide("", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. ${x.pat}`), w, refBox(esc(x.ref))); });
