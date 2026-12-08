@@ -1121,7 +1121,7 @@ async function hwJudge(ch, ink, w, h, o = {}) {
   return { ok, how: ok ? "" : (list[0] ? `看起來像「${list[0]}」` : "認不出來，寫清楚一󠇢點"), list, shape: true };
 }
 function writeTask(c, onDone, o = {}) {
-  const q = qid(`寫國字：${c.c}`); const box = el("div", { class: "ptask" });
+  const q = qid(o.q || `寫國字：${c.c}`); const box = el("div", { class: "ptask" });
   const size = o.size || Math.max(160, Math.min(240, Math.floor(innerHeight * .27)));
   const cv = el("canvas", { width: String(size * 2), height: String(size * 2), "aria-label": "寫字格，用手指或觸控筆寫" }); cv.style.width = cv.style.height = size + "px"; cv.style.touchAction = "none";
   const g = cv.getContext("2d"); g.scale(2, 2); const sk = document.createElement("canvas"); sk.width = sk.height = size; const sg = sk.getContext("2d");
@@ -1153,7 +1153,7 @@ function writeTask(c, onDone, o = {}) {
   const chk = el("button", { type: "button", class: "btn solid" }, "檢查"); chk.onclick = check;
   const clr = el("button", { type: "button", class: "btn" }, "擦掉"); clr.onclick = () => { clearAll(); res.innerHTML = ""; };
   const gd = el("button", { type: "button", class: "btn" }, "提示"); gd.onclick = () => { if (done) return; hint = Math.min(2, hint + 1); logHint(q); gd.textContent = hint === 1 ? "再一󠇡個󠇡提示" : "提示"; gd.disabled = hint >= 2; clearAll(); res.innerHTML = '<span class="hint">照著淡淡的字寫，再按「檢查」。</span>'; };
-  box.append(el("div", { class: "phead" }, "① 寫國字"), cv, tools(chk, clr, gd), res); return box;
+  if (o.head !== "") box.append(el("div", { class: "phead" }, o.head || "① 寫國字")); box.append(cv, tools(chk, clr, gd), res); box.reveal = () => { done = true; box.classList.add("pdone"); res.innerHTML = `<span class="okmsg">答案：<span class="nozy">${c.c}</span></span>`; }; return box;
 }
 const ZY_KEYS = [["ㄅ", "ㄆ", "ㄇ", "ㄈ", "ㄉ", "ㄊ", "ㄋ", "ㄌ"], ["ㄍ", "ㄎ", "ㄏ", "ㄐ", "ㄑ", "ㄒ", "ㄓ", "ㄔ"], ["ㄕ", "ㄖ", "ㄗ", "ㄘ", "ㄙ", "ㄧ", "ㄨ", "ㄩ"], ["ㄚ", "ㄛ", "ㄜ", "ㄝ", "ㄞ", "ㄟ", "ㄠ", "ㄡ"], ["ㄢ", "ㄣ", "ㄤ", "ㄥ", "ㄦ"]];
 const ZY_TONES = [["ˉ", "一聲"], ["ˊ", "二聲"], ["ˇ", "三聲"], ["ˋ", "四聲"], ["˙", "輕聲"]];
@@ -1178,7 +1178,13 @@ function zhuyinTask(c, onDone, o = {}) {
     wrong++; const sameSym = bare(v) === bare(target);
     res.innerHTML = `<span class="nomsg">${sameSym ? "符號對了，聲調󠇡再聽聽看。" : "拼音不󠇡太對，再聽一󠇡次。"}</span>` + (wrong >= 2 && !sameSym ? `<div class="tipch">提示：有 ${[...bare(target)].length} 個符號。</div>` : "");
   };
-  paint(); const top = el("div", { class: "zansrow" }); top.append(ans, back, ok); if (o.head !== "") box.append(el("div", { class: "phead" }, o.head || "② 拼注音")); box.append(top, kb, res); box.reveal = () => { done = true; box.classList.add("pdone"); ans.innerHTML = target.startsWith("˙") ? `<span class="zt">˙</span>${target.slice(1)}` : target; }; return box;
+  /* 逐步提示（o.hints）：第一次露出第一個󠇡符號，第二次露出全部符號（不含聲調󠇡），聲調󠇡要自己選 */
+  let hint = 0; const hintLine = el("div", { class: "zhint", "aria-live": "polite" });
+  const hb = el("button", { type: "button", class: "btn" }, "提示");
+  hb.onclick = () => { if (done) return; hint = Math.min(2, hint + 1); logHint(q); const sy = [...bare(target)];
+    hintLine.innerHTML = `提示：<b>${hint === 1 ? sy[0] + "＿".repeat(sy.length - 1) : sy.join("")}</b>` + (hint === 2 ? "　聲調󠇡要自己選" : "");
+    hb.textContent = hint === 1 ? "再一󠇡個󠇡提示" : "提示"; hb.disabled = hint >= 2; };
+  paint(); const top = el("div", { class: "zansrow" }); top.append(ans, back, ok); if (o.hints) top.append(hb, hintLine); if (o.head !== "") box.append(el("div", { class: "phead" }, o.head || "② 拼注音")); box.append(top, kb, res); box.reveal = () => { done = true; box.classList.add("pdone"); ans.innerHTML = target.startsWith("˙") ? `<span class="zt">˙</span>${target.slice(1)}` : target; }; return box;
 }
 function radicalTask(c, onDone) {
   const q = qid(`選部首：${c.c}`); const box = el("div", { class: "ptask" }); const res = el("div", { class: "pres", "aria-live": "polite" });
@@ -1479,11 +1485,11 @@ function inkPad(o) {
 /* ── 生字教學卡用：造詞卡、跳到字音字形 ── */
 let BACK = null;
 const hlc = (w, ch) => String(w).replace(new RegExp(ch + "[\\u{E0100}-\\u{E01EF}]?", "u"), m => `<b class="tc">${m}</b>`);
-function zcard(x, ch, open) {
+function zcard(x, ch, open, onOpen) {
   const card = el("button", { type: "button", class: "zcard" + (x.k || open ? " open" : "") + (x.k ? " kw" : "") + (x.mine ? " mine" : "") + (x.n ? " chk" : ""), "aria-label": x.k || open ? plainText(x.w) : "翻開詞語" });
   const hint = el("span", { class: "zh" }); if (x.pic) hint.innerHTML = pic(x.pic, ""); else hint.textContent = x.e || "";
   card.append(hint, el("span", { class: "zx" }, "？"), el("span", { class: "zw" }, hlc(x.w, ch)));
-  card.onclick = () => { card.classList.add("open"); if (HAS_TTS) { stopSpeak(); speak(plainText(x.w)); } };
+  card.onclick = () => { card.classList.add("open"); if (HAS_TTS) { stopSpeak(); speak(plainText(x.w)); } if (onOpen) onOpen(card); };
   return card;
 }
 function zxSecName(id) { if (id === "cmp") return "比一󠇢比"; if (id === "poly") return "多音字"; return `${id}家族`; }
@@ -1499,6 +1505,48 @@ function zyCol(z) {
   const lt = z.startsWith("˙"), b = z.replace(/^˙/, ""), t = /[ˊˇˋ]$/.test(b) ? b.slice(-1) : "", sy = t ? b.slice(0, -1) : b;
   return `<span class="zs">${lt ? '<i class="zl">˙</i>' : ""}${[...sy].map(c => `<i>${c}</i>`).join("")}</span>${t ? `<span class="zt">${t}</span>` : ""}`;
 }
+/* ── 照樣寫（綜合練習）：三種難度，學生可以自己選；作答紀錄註明用哪一󠇢種
+   ★★★ 自己完成：口說或打字，老師確認
+   ★★  詞卡組句：給一󠇢組詞卡（有用不󠇡到的），按詞卡放進（　），組成通順的句子󠇡
+   ★   看提示選詞：每個󠇡（　）標出要放「什麼東西󠇡／怎麼樣……」，各自從三個詞裡選一󠇡個󠇡 ── */
+function copyLevelSlide(x, k, n) {
+  const lab = `${k}${n + 1}`; const parts = x.stem.split("（　）"); const N = parts.length - 1;
+  const C = ["b1", "b2", "b3", "b4"];
+  const body = el("div", { class: "cplv" });
+  const tabs = el("div", { class: "cpseg" }); const LV = [["hi", "★★★ 自己完成"], ["mid", "★★ 詞卡組句"], ["lo", "★ 看提示選詞"]];
+  let cur = "";
+  const show = lv => { cur = lv; tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.lv === lv)); body.innerHTML = ""; body.append(lv === "hi" ? hi() : lv === "mid" ? mid() : lo()); };
+  LV.forEach(([v, t]) => { const b = el("button", { type: "button", "data-lv": v }, t); b.onclick = () => show(v); tabs.append(b); });
+  const sentence = arr => parts.map((p, i) => p + (i < N ? (arr[i] ?? "") : "")).join("");
+  function hi() {
+    const re = new RegExp(x.re || "."); const d = el("div", { class: "cplvb" });
+    const p = produce({ modes: ["say", "type"], label: `${lab}（自己完成）`, answer: x.ref.replace(/[（）]/g, ""), check: t => re.test(t) ? { st: "check", msg: "老師會再確認" } : { st: "no", msg: `要照「${x.stem.replace(/（　）/g, "〔　〕")}」的樣子󠇡` } });
+    d.append(el("div", { class: "inst" }, "看上面的例子󠇡，自己說一󠇡句或打一󠇡句。"), p); return d;
+  }
+  function mid() {
+    const d = el("div", { class: "cplvb" }); const fill = Array(N).fill(null); const q = qid(`${lab}（詞卡組句）`);
+    const line = el("div", { class: "stem big-line cpline" }); const res = el("div", { class: "pres", "aria-live": "polite" });
+    const pool = el("div", { class: "bank" }); const btns = shuffle(x.cards.slice()).map(w => { const b = el("button", { type: "button", class: "chip" }, w); b.onclick = () => { const i = fill.indexOf(null); if (i < 0) return; fill[i] = w; b.disabled = true; paint(); }; pool.append(b); return b; });
+    const paint = () => { line.innerHTML = ""; parts.forEach((p, i) => { line.append(p); if (i < N) { const sp = el("button", { type: "button", class: "cpslot" + (fill[i] ? " full" : "") }, fill[i] || "　　"); sp.onclick = () => { if (!fill[i] || d.classList.contains("answered")) return; btns.find(b => b.textContent === fill[i] && b.disabled).disabled = false; fill[i] = null; paint(); res.innerHTML = ""; }; line.append(sp); } });
+      if (!fill.includes(null)) { const ok = x.ok.some(o => o.every((w, i) => w === fill[i])); logAns(q, ok, sentence(fill)); if (ok) { d.classList.add("answered"); res.innerHTML = '<span class="okmsg">√ 通順！唸唸看。</span>'; res.append(sayBtn(sentence(fill), "唸句子󠇡")); } else res.innerHTML = '<span class="nomsg">唸唸看，好像不󠇡太通順。按（　）裡的詞可以拿出來重放。</span>'; } };
+    paint(); d.append(el("div", { class: "inst" }, "按詞卡，依序放進（　）裡。有些詞卡用不󠇡到。"), line, pool, res); return d;
+  }
+  function lo() {
+    const d = el("div", { class: "cplvb" }); const pick = Array(N).fill(null); const q = qid(`${lab}（看提示選詞）`);
+    const line = el("div", { class: "stem big-line cpline" }); const res = el("div", { class: "pres", "aria-live": "polite" });
+    const cols = el("div", { class: "cpcols" });
+    const paint = () => { line.innerHTML = ""; parts.forEach((p, i) => { line.append(p); if (i < N) line.append(el("span", { class: `cpslot full ${C[i % 4]}` }, pick[i] || x.blocks[i])); }); };
+    x.fill.forEach((opts, i) => { const c = el("div", { class: "cpcol" }); c.append(el("div", { class: `blk ${C[i % 4]}` }, x.blocks[i]));
+      shuffle(opts.slice()).forEach(w => { const b = el("button", { type: "button", class: "chip" }, w); b.onclick = () => { if (d.classList.contains("answered")) return; c.querySelectorAll(".chip").forEach(z => z.classList.remove("sel")); b.classList.add("sel"); pick[i] = w; paint(); check(); }; c.append(b); }); cols.append(c); });
+    const check = () => { if (pick.includes(null)) return; const ok = pick.every((w, i) => w === x.fill[i][0]); logAns(q, ok, sentence(pick));
+      if (ok) { d.classList.add("answered"); res.innerHTML = '<span class="okmsg">√ 通順！唸唸看。</span>'; res.append(sayBtn(sentence(pick), "唸句子󠇡")); } else res.innerHTML = '<span class="nomsg">唸唸看，哪一󠇡個󠇡詞放得不󠇡對？換換看。</span>'; };
+    paint(); d.append(el("div", { class: "inst" }, "每一󠇢格要放的東西󠇡不一󠇡樣，看顏色，從下面各選一󠇡個󠇡詞。"), line, cols, res); return d;
+  }
+  const s = slide("", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. ${x.orig}`), el("div", { class: "stem big-line" }, `• ${x.stem}`), tabs, body);
+  s.dataset.nofit = "1"; show("hi");
+  s.reveal = () => { body.innerHTML = ""; body.append(refBox(esc(x.ref))); };
+  return s;
+}
 /* ── 改錯字：先在句子󠇡裡按出錯字（圈起來），再寫出正確的字 ── */
 function fixSlide(x) {
   const id = qid(`改錯字（找錯字）：${plainText(x.s)}`); let found = false;
@@ -1513,7 +1561,10 @@ function fixSlide(x) {
       if (ch === wrong) { found = true; b.classList.add("circ"); msg.innerHTML = '<span class="okmsg">√ 找到了！</span>'; if (!proj()) logAns(id, true, ch); pw.hidden = false; }
       else { msg.innerHTML = `<span class="nomsg">「${ch}」沒有寫錯，再找找看。</span>`; b.classList.add("shake"); setTimeout(() => b.classList.remove("shake"), 400); if (!proj()) logAns(id, false, ch); } };
     line.append(b); });
-  const s = slide("", kick("改錯字"), el("div", { class: "inst" }, "句子󠇡裡有一󠇡個󠇡錯字，先按出錯的字。"), line, msg, pw);
+  /* 報讀：錯字照注音（正確字的音）唸，例如「拂經」唸成「佛經」，學生才聽得󠇡出原本要寫的詞 */
+  const say = sayBtn(() => plainText(x.s).replace(wrong, plainText(x.ans)), "唸句子󠇡");
+  const row = el("div", { class: "fixsay" }); row.append(say, line);
+  const s = slide("", kick("改錯字"), el("div", { class: "inst" }, "句子󠇡裡有一󠇡個󠇡錯字，先按出錯的字。"), row, msg, pw);
   s.dataset.nofit = "1";
   s.reveal = () => { line.querySelectorAll(".fz").forEach(b => { if (b.textContent[0] === wrong) b.classList.add("circ"); }); pw.hidden = false; p.reveal && p.reveal(); };
   return s;
@@ -1855,22 +1906,30 @@ const VIEWS = {
         const bjs = el("div", { class: "bjs", hidden: "" });
         N.bj.forEach((t, k) => { if (k) bjs.append(el("span", { class: "plus" }, "＋")); bjs.append(el("span", { class: "bj nozy" + (t.includes("*") ? " rad" : "") }, t.replace("*", ""))); });
         bjBtn.onclick = () => { bjs.hidden = !bjs.hidden; };
-        left.append(bjBtn, bjs);
-        const acts = el("div", { class: "row2" }); acts.append(sayBtn(() => c.c, "唸這個󠇡字"));
+        /* 拆一󠇢拆、唸字、字音字形連結縮小放同一󠇢排；拆開的部件在下面 */
+        const acts = el("div", { class: "row2 cicons" }); acts.append(bjBtn, sayBtn(() => c.c, "唸這個󠇡字"));
         const zl = (L.zxlink || {})[c.c];
         if (zl) { const j = el("button", { type: "button", class: "btn zxjump", title: "到字音字形教學", "aria-label": "到字音字形教學" }, "🔗");
           j.onclick = () => { BACK = { tab: "chars", sec: 0, i: ci, c: c.c }; jumpTo("zx", zxSecName(zl)); }; acts.append(j); }
-        left.append(acts);
-        const cp = (L.cpic || {})[c.c];
-        if (cp) { const pb = el("button", { type: "button", class: "cpic", "aria-label": "字義圖，按一󠇡下顯示詞語" }, pic(cp[0], ""));
-          const cap = el("span", { class: "cpcap", hidden: "" }, cp[1].split(c.c).join(`<b class="kw">${c.c}</b>`)); pb.append(cap);
-          pb.onclick = () => { cap.hidden = !cap.hidden; }; left.append(pb); }
+        left.append(acts, bjs);
         if (must.has(c.c)) acts.append(el("span", { class: "mustnote" }, "★"));
         /* 右：造詞網（字在前一󠇡列、字在後一󠇡列），最下面加自己想的詞 */
-        const right = el("div", { class: "cteach" });
+        /* 右：左半是造詞（一󠇢欄最多三個，字放大），按一󠇡下詞語，右半跳出浮動視窗：示意圖＋例句（例句不󠇡配圖） */
+        const right = el("div", { class: "cteach cteach2" });
         const net = el("div", { class: "znet" });
-        const cards = el("div", { class: "zcards" });
-        [...N.f, ...N.b].forEach(x => cards.append(zcard(x, c.c)));
+        const cards = el("div", { class: "zcards zcol3" });
+        const pop = el("div", { class: "zpop", hidden: "" });
+        const showPop = (x, card) => {
+          net.querySelectorAll(".zcard.cur").forEach(k => k.classList.remove("cur")); card.classList.add("cur");
+          const close = el("button", { type: "button", class: "btn zpx", "aria-label": "關閉" }, "✕"); close.onclick = () => { pop.hidden = true; card.classList.remove("cur"); };
+          const img = x.pic ? el("div", { class: "zpimg" }, pic(x.pic, "")) : el("div", { class: "zpimg zpemo" }, x.e || "💡");
+          const wre = new RegExp([...plainText(x.w)].map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\\u{E0100}-\\u{E01EF}]?").join(""), "u");
+          const ex = x.ex ? el("p", { class: "zpex" }, String(x.ex).replace(wre, m => `<b class="kw">${m}</b>`)) : null;
+          const sp = x.ex ? sayBtn(() => x.ex, "唸例句") : null;
+          pop.innerHTML = ""; pop.append(close, img, el("div", { class: "zpw" }, hlc(x.w, c.c)));
+          if (ex) { const row = el("div", { class: "zpexrow" }); row.append(sp, ex); pop.append(row); }
+          pop.hidden = false; };
+        [...N.f, ...N.b].forEach(x => cards.append(zcard(x, c.c, false, card => showPop(x, card))));
         net.append(cards);
         const flipAll = el("button", { type: "button", class: "btn stepbtn", "aria-label": "全部翻開", title: "全部翻開" }, "👀");
         flipAll.onclick = () => { const ks = [...net.querySelectorAll(".zcard:not(.kw):not(.mine)")]; const on = ks.every(x => x.classList.contains("open")); ks.forEach(x => x.classList.toggle("open", !on)); };
@@ -1882,11 +1941,12 @@ const VIEWS = {
         let pad = null;
         hw.onclick = () => { hwBox.hidden = !hwBox.hidden; if (!hwBox.hidden && !pad) { pad = inkPad({ hints: false, onPick: ch => { inp.value += ch; pad.reset(); } }); hwBox.append(pad); } };
         const doAdd = () => { const w = inp.value.trim(); if (!w) return; if (!w.includes(c.c)) { inp.classList.add("bad"); setTimeout(() => inp.classList.remove("bad"), 900); return; }
-          cards.append(zcard({ w, e: "💡", mine: 1 }, c.c, true)); inp.value = ""; };
+          const mx = { w, e: "💡", mine: 1 }; cards.append(zcard(mx, c.c, true, card => showPop(mx, card))); inp.value = ""; };
         add.onclick = doAdd; inp.addEventListener("keydown", e => { if (e.key === "Enter") doAdd(); });
         const clr = el("button", { type: "button", class: "btn stepbtn", "aria-label": "清除", title: "清除" }, "⌫"); clr.onclick = () => { inp.value = inp.value.slice(0, -1); };
         mine.append(el("span", { class: "zq" }, "💬"), inp, clr, hw, add, el("span", { class: "sp" }, ""), flipAll);
-        right.append(net, mine, hwBox);
+        const zl2 = el("div", { class: "zleft" }); zl2.append(net, mine, hwBox);
+        right.append(zl2, pop);
         const g = el("div", { class: "cslide teach" }); g.append(left, right); const sl = slide("", g); sl.dataset.fg = "cteach"; return sl;
       });
       return deck([{ name: "生字", hint: "✂️ 拆一󠇢拆 → 翻開詞卡 → 💬 還能造什麼詞？（🔗 到字音字形）", slides, dotChars: L.cards.map(c => c.c) }]);
@@ -1925,8 +1985,12 @@ const VIEWS = {
         const dr = el("div", { class: "wrow" }); dr.append(el("span", { class: "wi", title: "意思󠇢" }, "📖"), peekBox(w.def, "def"), sayBtn(() => plainText(w.def), "唸意思󠇢")); right.append(dr);
         const split = (t.pic || []).length > 1 && (t.ex || []).length === t.pic.length;
         (t.ex || []).forEach((x, xi) => { const r = el("div", { class: "wrow ex" + (split ? " expic" : "") }); r.append(split ? el("span", { class: "wi wpi" }, pic(t.pic[xi], "")) : el("span", { class: "wi", title: "例句" }, "✏️"), el("span", { class: "wex" }, x.split(w.w).join(`<b class="kw">${w.w}</b>`)), sayBtn(() => plainText(x), "唸例句")); right.append(r); });
-        if (t.qb || t.qs) { const q = el("div", { class: "wqs pq" }); [t.qb, t.qs].filter(Boolean).forEach((x, i) => q.append(el("div", { class: "pqi" }, `<span class="qn">${"①②"[i]}</span><span>${x}</span>`))); right.append(q); }
-        if (split) g.classList.add("one"); else g.append(pics); g.append(right); const ws = slide("", g); ws.dataset.fg = "w" + plainText(w.w); return ws;
+        /* 回答提問：收在左邊圖片下面的問號按鈕裡，按了才彈出問題框（字級比例句小） */
+        let qwrap = null;
+        if (t.qb || t.qs) { const q = el("div", { class: "wqs pq wqpop", hidden: "" }); [t.qb, t.qs].filter(Boolean).forEach((x, i) => q.append(el("div", { class: "pqi" }, `<span class="qn">${"①②"[i]}</span><span>${x}</span>`)));
+          const qb = el("button", { type: "button", class: "btn wqbtn", "aria-label": "回答提問", title: "回答提問" }, "❓"); qb.onclick = () => { q.hidden = !q.hidden; qb.classList.toggle("on", !q.hidden); };
+          qwrap = el("div", { class: "wqwrap" }); qwrap.append(qb, q); }
+        if (split) { g.classList.add("one"); if (qwrap) right.append(qwrap); } else { const lc = el("div", { class: "wleft" }); lc.append(pics); if (qwrap) lc.append(qwrap); g.append(lc); } g.append(right); const ws = slide("", g); ws.dataset.fg = "w" + plainText(w.w); return ws;
       });
       const demo = L.judge.filter(x => x.w === (L.wdemo || "居高臨下")).map((x, i) => ynSlide(x.s.replace(x.w, `<b class="kw">${x.w}</b>`), x.ok, `一󠇢起想想看${i + 1}`));
       return deck([{ name: "語詞", hint: "看圖說說看 → 📖 猜意思󠇢再打開 → ✏️ 讀例句 → 回答提問", slides: cards }, { name: "一󠇢起想想看", hint: "詞語用得󠇡對不󠇡對？說說你的理由。", slides: demo }]);
@@ -2080,35 +2144,48 @@ const VIEWS = {
 
   review() {
     const T = tier();
+    /* 題庫抽題：每一󠇡大題有 pick 時，學生每次抽 pick 題；同一󠇢台平板先出還沒做過的題目，全部做過再重󠇡新輪（投影時全部顯示） */
+    const drawItems = E => {
+      const all = E.items.map((x, i) => Object.assign({ _no: i + 1 }, x));
+      if (proj() || !E.pick || all.length <= E.pick) return all;
+      const key = `exseen:${L.id}:${E.type}:${String(load("who") || "").trim() || "_"}`; let seen = [];
+      try { seen = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { seen = []; }
+      let fresh = all.filter(x => !seen.includes(x._no)); if (fresh.length < E.pick) { seen = []; fresh = all.slice(); }
+      const pick = shuffle(fresh).slice(0, E.pick).sort((a, b) => a._no - b._no);
+      try { localStorage.setItem(key, JSON.stringify(seen.concat(pick.map(x => x._no)))); } catch (e) {}
+      return pick;
+    };
     if (T === "base") {
-      const s = L.rvb.map((x, i) => x.pics ? picSlide(x.q, x.pics, 0, `綜合練習${i + 1}`, { auto: true }) : listenSlide(x.say, x.opts, 0, `綜合練習${i + 1}`, { cls: "bigc", stem: el("div", { class: "stem" }, mk(x.q)) }));
+      const s = drawItems({ type: "rvb", pick: L.rvbPick, items: L.rvb }).map((x, i) => x.pics ? picSlide(x.q, x.pics, 0, `綜合練習#${x._no}`, { auto: true }) : listenSlide(x.say, x.opts, 0, `綜合練習#${x._no}`, { cls: "bigc", stem: el("div", { class: "stem" }, mk(x.q)) }));
       return deck([{ name: "聽題點選", hint: "聽題目，按出答案。", slides: s }, { name: "完成", slides: [finishSlide()] }], { submit: true });
     }
     /* 照試卷原題出題，依大題分節 */
     const ZY = t => `<span class="ui zyk">${t}</span>`;
-    const secs = L.exam.map(E => {
+    const secs = L.exam.map(E0 => {
+      const E = Object.assign({}, E0, { items: drawItems(E0) });
       const k = E.sec; let sl = [];
       if (E.type === "wz") sl = E.items.map((it, n) => {
         const tgt = it.ask === "zy" ? `「${nz(it.t)}」` : `「${ZY(it.t)}」`;
         const stem = el("div", { class: "stem big-line" }, `${n + 1}. ${it.pre}${tgt}${it.post}`);
-        const lab = `${k}${n + 1}：${it.pre}${it.t}${it.post}`;
-        if (it.ask === "zy") { const t = zhuyinTask({ c: it.t, cz: it.ans }, () => {}, { q: lab }); const s = slide("exzy", kick(k), el("div", { class: "inst" }, "寫出「」裡的注音。"), stem, t); s.dataset.nofit = "1"; return s; }
-        const p = produce({ modes: ["write"], label: lab, answer: it.ans, check: t => t === it.ans ? { st: "ok" } : { st: "no", msg: "不󠇡是這個󠇡字" } });
-        const s = slide("", kick(k), el("div", { class: "inst" }, "寫出「」裡注音的國字。"), stem, p); s.reveal = p.reveal; return s; });
+        const lab = `${k}#${(typeof it !== "undefined" ? it : x)._no}：${it.pre}${it.t}${it.post}`;
+        /* 寫注音、寫國字都可以按「提示」逐步看提示（第一次一󠇡部分、第二次全部） */
+        if (it.ask === "zy") { const t = zhuyinTask({ c: it.t, cz: it.ans }, () => {}, { q: lab, hints: true, head: "" }); const s = slide("exzy", kick(k), el("div", { class: "inst" }, "寫出「」裡的注音。"), stem, t); s.dataset.nofit = "1"; s.reveal = t.reveal; return s; }
+        const card = L.cards.find(c => c.c === it.ans) || { c: it.ans, st: "" };
+        const w = writeTask(card, () => {}, { q: lab, head: "" });
+        const s = slide("exzy", kick(k), el("div", { class: "inst" }, "寫出「」裡注音的國字。"), stem, w); s.dataset.nofit = "1"; s.reveal = w.reveal; return s; });
       else if (E.type === "fix") sl = E.items.map(x => { const s = fixSlide(x); const kk = s.querySelector(".kicker"); if (kk) kk.textContent = k; return s; });
       else if (E.type === "mean") { const box = `<div class="exbox">${E.box.join("<br>")}</div>`;
-        sl = E.items.map((x, n) => { const c = choiceQ(`${box}${n + 1}. ${x.s.replace(E.w || "代表", `<b class="kw">${E.w || "代表"}</b>`)}`, ["①", "②"], x.ans, `${k}${n + 1}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; }); }
+        sl = E.items.map((x, n) => { const c = choiceQ(`${box}${n + 1}. ${x.s.replace(E.w || "代表", `<b class="kw">${E.w || "代表"}</b>`)}`, ["①", "②"], x.ans, `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; }); }
       else if (E.type === "zyword") sl = E.items.map((it, n) => {
-        const lab = `${k}${n + 1}：${it.c}`; let pw; const t = zhuyinTask({ c: it.c, cz: it.z }, () => { setTimeout(() => { t.hidden = true; pw.hidden = false; }, 900); }, { q: lab + "（注音）" });
-        const p = produce({ modes: ["write", "type"], label: lab + "（造詞）", answer: it.ref, check: v => !v.includes(it.c) ? { st: "no", msg: `要用到「${it.c}」` } : (v === it.ref ? { st: "ok" } : { st: "check", msg: "老師會再確認這個󠇡詞" }) });
-        pw = el("div", { class: "fixw", hidden: "" }); pw.append(el("div", { class: "inst" }, `注音完成！再用「${nz(it.c)}」造一󠇡個󠇡詞：`), p);
-        const sw = el("button", { type: "button", class: "btn only-proj" }, "看造詞"); sw.onclick = () => { t.hidden = !t.hidden; pw.hidden = !pw.hidden; };
-        const s = slide("exzy", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. <span class="nozy bigc1">${it.c}</span>`), el("div", { class: "inst" }, "先寫注音，再造詞。"), t, pw, tools(sw)); s.dataset.nofit = "1"; s.reveal = () => { t.hidden = true; pw.hidden = false; p.reveal && p.reveal(); }; return s; });
-      else if (E.type === "circle") sl = E.items.map((x, n) => { const c = choiceQ(`${n + 1}. ${x.s.replace("{}", `（ ${x.opts.join("、")} ）`)}`, x.opts, x.ans, `${k}${n + 1}`); const s = slide("", kick(k), el("div", { class: "inst" }, "選出句子󠇡裡適當的詞語。"), sayRow(c), c); s.reveal = c.reveal; return s; });
-      else if (E.type === "fillpick") sl = E.items.map((x, n) => fillPickSlide(x, `${k}${n + 1}`, k));
-      else if (E.type === "mc") sl = E.items.map((x, n) => { const c = choiceQ(`${n + 1}. ${x.q.replace(/[「」]　[「」]/, "「　」")}`, x.opts.map(o => x.zyopts ? o.replace(/「(.+?)」/, (m, z) => `「${ZY(z)}」`) : x.nzopts ? o.replace(/「(.+?)」/, (m, z) => `「${nz(z)}」`) : o), x.ans, `${k}${n + 1}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; });
-      else if (E.type === "copy") sl = E.items.map((x, n) => { const w = writeBox(`${k}${n + 1}`); w.querySelector("textarea").placeholder = x.stem;
-        return slide("", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. ${x.orig}`), el("div", { class: "stem big-line" }, `• ${x.stem}`), w, refBox(esc(x.ref))); });
+        /* 只考造詞：字和注音都給，用這個󠇡字造一󠇡個󠇡詞（老師意見：寫注音已經和「寫國字或注音」重󠇡複） */
+        const lab = `${k}#${(typeof it !== "undefined" ? it : x)._no}：${it.c}（造詞）`;
+        const p = produce({ modes: ["write", "type", "say"], label: lab, answer: it.ref, check: v => !v.includes(it.c) ? { st: "no", msg: `要用到「${it.c}」` } : (v === it.ref ? { st: "ok" } : { st: "check", msg: "老師會再確認這個󠇡詞" }) });
+        const s = slide("", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. <span class="bigc1">${it.c}</span>`), el("div", { class: "inst" }, `用「${nz(it.c)}」造一󠇡個󠇡詞。`), p); s.reveal = p.reveal; return s; });
+      else if (E.type === "circle") sl = E.items.map((x, n) => { const c = (x.gen ? choiceShuf : choiceQ)(`${n + 1}. ${x.s.replace("{}", "（　　）")}`, x.opts, ...(x.gen ? [] : [x.ans]), `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), el("div", { class: "inst" }, "選出句子󠇡裡適當的詞語。"), sayRow(c), c); s.reveal = c.reveal; return s; });
+      else if (E.type === "fillpick") sl = E.items.map((x, n) => fillPickSlide(x, `${k}#${(typeof it !== "undefined" ? it : x)._no}`, k));
+      else if (E.type === "mc") sl = E.items.map((x, n) => { const c = (x.gen ? choiceShuf : choiceQ)(`${n + 1}. ${x.q.replace(/[「」]　[「」]/, "「　」")}`, x.opts.map(o => x.zyopts ? o.replace(/「(.+?)」/, (m, z) => `「${ZY(z)}」`) : x.nzopts ? o.replace(/「(.+?)」/, (m, z) => `「${nz(z)}」`) : o), ...(x.gen ? [] : [x.ans]), `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; });
+      else if (E.type === "copy") sl = E.items.map((x, n) => x.cards ? copyLevelSlide(x, k, n) : (() => { const w = writeBox(`${k}#${(typeof it !== "undefined" ? it : x)._no}`); w.querySelector("textarea").placeholder = x.stem;
+        return slide("", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. ${x.orig}`), el("div", { class: "stem big-line" }, `• ${x.stem}`), w, refBox(esc(x.ref))); })());
       else if (E.type === "own") sl = E.items.map((x, n) => { const w = writeBox(`${k}：${x.pat}`);
         return slide("", kick(k), el("div", { class: "stem big-line" }, `${n + 1}. ${x.pat}`), w, refBox(esc(x.ref))); });
       return { name: k.replace(/^.、/, ""), slides: sl };
@@ -2245,8 +2322,9 @@ function swapSlide(J, T, o = {}) {
     if (selA === null || selB === null) return; const s = `${O.pre}${P[selA][0]}${O.mid}${P[selB][1]}。`; const key = selA + "-" + selB;
     if (used.has(key)) { msg.innerHTML = '<span class="hint">這一󠇡句已經組過了。</span>'; return; }
     if (selA === selB) { used.add(key); n++; if (!proj()) logAns(q, true, s); msg.innerHTML = '<span class="okmsg">√ 通順！</span>'; got.append(el("li", {}, s)); }
-    else { msg.innerHTML = '<span class="pendmsg">唸唸看：前後合理嗎？</span>'; const a = el("button", { type: "button", class: "btn only-stu" }, "我覺得󠇡合理，請老師看"); a.onclick = () => { used.add(key); n++; logText(q, `${s}（學生覺得󠇡合理，待老師確認）`); got.append(el("li", { class: "pend" }, s + ' <small>老師會確認</small>')); msg.innerHTML = ""; root.classList.add("pending"); }; msg.append(a); }
+    else { msg.innerHTML = '<span class="pendmsg">唸唸看：前後合理嗎？</span>'; const a = el("button", { type: "button", class: "btn only-stu" }, "我覺得󠇡合理，請老師看"); a.onclick = () => { used.add(key); n++; logText(q, `${s}（學生覺得󠇡合理，待老師確認）`); got.append(el("li", { class: "pend" }, s + ' <small>老師會確認</small>')); msg.innerHTML = ""; root.classList.add("pending"); if (n >= 2) root.classList.add("answered"); else if (n === 1) msg.innerHTML = '<div class="tipch">組好一󠇡句了！還要再組一󠇡句：左右各換一󠇢張卡。</div>'; }; msg.append(a); }
     if (n >= 2) root.classList.add("answered");
+    else if (n === 1 && !proj()) msg.insertAdjacentHTML("beforeend", '<div class="tipch">組好一󠇡句了！還要再組一󠇡句：左右各換一󠇢張卡。</div>');
   }
   paint(); const cols = el("div", { class: "ccols" }); cols.append(colA, colB);
   const root = el("div", { class: "combo" }); root.append(line, msg, cols, got);
