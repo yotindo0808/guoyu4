@@ -25,7 +25,7 @@ IANSUI = os.path.join(FONTS, "Iansui_400Regular.ttf")
 BPMF = os.path.join(FONTS, "BpmfIansui_400Regular.ttf")
 DIST = ROOT   # GitHub Pages 直接從儲存庫根目錄發布
 OUT = os.path.join(DIST, "t") if TEST else DIST
-LESSON_IDS = ["8", "9"]
+LESSON_IDS = ["8", "9", "10"]
 IVSR = re.compile("[\U000E0100-\U000E01EF]")
 
 def load_py(path, name):
@@ -82,7 +82,7 @@ def para_html(t, words, chars, rules):
     out = ""; last = 0
     for a, b, w in spans:
         out += seg(last, a) + f'<button type="button" class="w" data-w="{html.escape(w)}">{seg(a, b)}</button>'; last = b
-    return out + seg(last, len(plain))
+    return (out + seg(last, len(plain))).replace("／", '<br class="pbr">')   # 詩歌：「／」換行
 
 NUMS = "一二三四五六七八九十"
 def placeholder(i, words_in):
