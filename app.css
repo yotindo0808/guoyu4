@@ -1495,6 +1495,9 @@ html.proj .wqpop .qn, .wqpop .qn { font-size: 1em !important; width: auto; min-w
 .cpcol .blk.b1 { background: #fde2e2; } .cpcol .blk.b2 { background: #ddeefc; } .cpcol .blk.b3 { background: #e2f4df; } .cpcol .blk.b4 { background: #fff1c9; }
 .cpcol .chip.sel { outline: 3px solid var(--accent); }
 
+/* 詩歌：每一句換行，不縮排 */
+.para:has(.pbr) { text-indent: 0; }
+
 
 .lockp{display:block;padding:14px 18px;border:2px dashed #c9b28a;border-radius:12px;background:#fffaf0;color:#6b5a3a;line-height:1.8}
 .lockp .unlockbtn{margin-left:.6em;font-size:.85em}

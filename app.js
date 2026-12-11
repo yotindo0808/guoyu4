@@ -2005,8 +2005,8 @@ const VIEWS = {
       return deck([{ name: "聽詞選詞", hint: "聽詞語，選出對的詞語。", slides: hear }, { name: "看圖選詞", hint: "看圖，選出對的詞語。", slides: look }, { name: "聽句子󠇡選詞", hint: "聽句子󠇡，選出空󠇡格裡的詞。", slides: sent }, { name: "完成", slides: [finishSlide()] }], { submit: true });
     }
     const defS = defBankSlides(WD.filter(w => !/^\s*$/.test(w.def)).map(w => ({ t: w.w, h: w.w, def: w.def.replace(/^①/, "").replace(/②.*$/, "") })), { label: "詞義", per: 5 });
-    const antoS = L.anto ? L.anto.items.map((x, i) => { const c = choiceShuf(x.q, x.opts, `反義詞${i + 1}`); const s = slide("", kick("反義詞"), sayRow(c), c); s.reveal = c.reveal; return s; }) : [];
-    return deck([{ name: "詞義", hint: "看解釋，選出詞語。", slides: defS }, { name: "情境判斷", hint: "看句子󠇡，判斷詞語用得󠇡對不󠇡對。", slides: judgeS }, { name: `「${L.multi.w}」的意思󠇢`, hint: "判斷句子󠇡裡的意思󠇢是 ① 還是 ②。", slides: multiS }, antoS.length ? { name: "反義詞", hint: `意思󠇢相反的詞：${L.anto.pairs.map(p => p.join("／")).join("、")}`, slides: antoS } : null, { name: "選詞填入", hint: "先按空󠇡格，再按詞語。", slides: fillS }, { name: "完成", slides: [finishSlide()] }].filter(Boolean), { submit: true });
+    const AT = (L.anto && L.anto.title) || "反義詞"; const antoS = L.anto ? L.anto.items.map((x, i) => { const c = choiceShuf(x.q, x.opts, `${AT}${i + 1}`); const s = slide("", kick(AT), sayRow(c), c); s.reveal = c.reveal; return s; }) : [];
+    return deck([{ name: "詞義", hint: "看解釋，選出詞語。", slides: defS }, { name: "情境判斷", hint: "看句子󠇡，判斷詞語用得󠇡對不󠇡對。", slides: judgeS }, { name: `「${L.multi.w}」的意思󠇢`, hint: "判斷句子󠇡裡的意思󠇢是 ① 還是 ②。", slides: multiS }, antoS.length ? { name: AT, hint: L.anto.hint || `意思󠇢相反的詞：${L.anto.pairs.map(p => p.join("／")).join("、")}`, slides: antoS } : null, { name: "選詞填入", hint: "先按空󠇡格，再按詞語。", slides: fillS }, { name: "完成", slides: [finishSlide()] }].filter(Boolean), { submit: true });
   },
 
   zx() {
