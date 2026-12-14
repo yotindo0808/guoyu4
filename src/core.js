@@ -99,7 +99,12 @@ function revealBtn(container, fn, label = "公布答案") {
 }
 function tools(...btns) { const d = el("div", { class: "tools" }); btns.forEach(b => d.append(b)); return d; }
 
-function choiceQ(stem, opts, ans, label) {
+/* 學生作答時選項一律打亂（老師意見：答案不能每次都在同一個位置，也不能依序點選就過關）；
+   ①②、對／不對這類有固定順序的選項保持原樣 */
+const KEEP_ORDER = labels => labels.every(t => /^[\s]*(<[^>]+>)*[①-⑩]/.test(String(t)));
+function shufAns(opts, ans, keep) { if (proj() || keep || KEEP_ORDER(opts)) return [opts, ans]; const o = shuffle(opts.map((t, k) => k)); return [o.map(k => opts[k]), o.indexOf(ans)]; }
+function choiceQ(stem, opts, ans, label, keep) {
+  [opts, ans] = shufAns(opts, ans, keep);
   const id = qid(label || plainText(stem));
   const q = el("div", { class: "q qs" });
   q.append(el("div", { class: "stem" }, stem));
@@ -127,6 +132,7 @@ function choiceQ(stem, opts, ans, label) {
 }
 /* 小按鈕選擇題（字音字形、句子關係、○╳） */
 function pickRow(labels, ans, label, cls = "ab") {
+  [labels, ans] = shufAns(labels, ans, /\byn\b/.test(cls));
   const id = qid(label);
   const r = el("span", { class: "row2", style: "display:inline-flex" });
   const bs = labels.map((t, k) => { const b = el("button", { type: "button", class: cls }, t); b.onclick = () => {

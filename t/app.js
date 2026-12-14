@@ -100,7 +100,12 @@ function revealBtn(container, fn, label = "公布答案") {
 }
 function tools(...btns) { const d = el("div", { class: "tools" }); btns.forEach(b => d.append(b)); return d; }
 
-function choiceQ(stem, opts, ans, label) {
+/* 學生作答時選項一󠇡律打亂（老師意見：答案不能每次都在同一󠇡個󠇡位置，也不能依序點選就過關）；
+   ①②、對／不󠇡對這類有固定順序的選項保持原樣 */
+const KEEP_ORDER = labels => labels.every(t => /^[\s]*(<[^>]+>)*[①-⑩]/.test(String(t)));
+function shufAns(opts, ans, keep) { if (proj() || keep || KEEP_ORDER(opts)) return [opts, ans]; const o = shuffle(opts.map((t, k) => k)); return [o.map(k => opts[k]), o.indexOf(ans)]; }
+function choiceQ(stem, opts, ans, label, keep) {
+  [opts, ans] = shufAns(opts, ans, keep);
   const id = qid(label || plainText(stem));
   const q = el("div", { class: "q qs" });
   q.append(el("div", { class: "stem" }, stem));
@@ -128,6 +133,7 @@ function choiceQ(stem, opts, ans, label) {
 }
 /* 小按鈕選擇題（字音字形、句子󠇡關係、○╳） */
 function pickRow(labels, ans, label, cls = "ab") {
+  [labels, ans] = shufAns(labels, ans, /\byn\b/.test(cls));
   const id = qid(label);
   const r = el("span", { class: "row2", style: "display:inline-flex" });
   const bs = labels.map((t, k) => { const b = el("button", { type: "button", class: cls }, t); b.onclick = () => {
@@ -1353,6 +1359,8 @@ function knownHit(ch, word, wh) {
 
 /* ── 共用題型 ── */
 /* 選擇題（第一個󠇡選項是答案，出題時打亂順序） */
+/* 學生作答時題目順序打亂（對／不󠇡對、①② 這類固定選項的題目，避免答案有規律）；作答紀錄仍用原本題號 */
+function stuOrder(a) { const p = a.map((x, i) => [x, i]); return proj() ? p : shuffle(p); }
 function choiceShuf(stem, opts, label) { const o = shuffle(opts.map((t, k) => k)); return choiceQ(stem, o.map(k => opts[k]), o.indexOf(0), label); }
 /* 選擇題：選項可配圖；o.auto 題目出現時自動報讀；o.self 自讀挑戰（先按「我讀完了」才能聽） */
 function picQ(stem, opts, ans, label, o = {}) {
@@ -1972,8 +1980,8 @@ const VIEWS = {
 
   words() {
     const T = tier(); const WD = L.words; const lk = {}; WD.forEach(w => lk[w.w] = w);
-    const judgeS = L.judge.map((x, i) => ynSlide(x.s.replace(x.w, `<b class="kw">${x.w}</b>`), x.ok, `情境判斷${i + 1}：${x.w}`));
-    const multiS = L.multi.items.map((x, i) => { const stem = el("div", { class: "stem big-line" }, x.s.replace(L.multi.w, `<b class="kw">${L.multi.w}</b>`)); const r = pickRow(L.multi.senses.map((t, k) => `${"①②"[k]} ${t}`), x.ans, `「${L.multi.w}」的意思󠇢${i + 1}`, "ab wide"); const s = slide("", sayRow(stem), stem, el("div", { class: "ynrow col" }, "")); s.querySelector(".ynrow").append(r); s.reveal = r.reveal; return s; });
+    const judgeS = stuOrder(L.judge).map(([x, i]) => ynSlide(x.s.replace(x.w, `<b class="kw">${x.w}</b>`), x.ok, `情境判斷${i + 1}：${x.w}`));
+    const multiS = stuOrder(L.multi.items).map(([x, i]) => { const stem = el("div", { class: "stem big-line" }, x.s.replace(L.multi.w, `<b class="kw">${L.multi.w}</b>`)); const r = pickRow(L.multi.senses.map((t, k) => `${"①②"[k]} ${t}`), x.ans, `「${L.multi.w}」的意思󠇢${i + 1}`, "ab wide"); const s = slide("", sayRow(stem), stem, el("div", { class: "ynrow col" }, "")); s.querySelector(".ynrow").append(r); s.reveal = r.reveal; return s; });
     const fillS = bankSlides(L.fillw.items, L.fillw.bank, "選詞填入");
     if (T === "proj") {
       const cards = WD.map(w => {
@@ -2177,7 +2185,7 @@ const VIEWS = {
         const s = slide("exzy", kick(k), el("div", { class: "inst" }, "寫出「」裡注音的國字。"), stem, w); s.dataset.nofit = "1"; s.reveal = w.reveal; return s; });
       else if (E.type === "fix") sl = E.items.map(x => { const s = fixSlide(x); const kk = s.querySelector(".kicker"); if (kk) kk.textContent = k; return s; });
       else if (E.type === "mean") { const box = `<div class="exbox">${E.box.join("<br>")}</div>`;
-        sl = E.items.map((x, n) => { const c = choiceQ(`${box}${n + 1}. ${x.s.replace(E.w || "代表", `<b class="kw">${E.w || "代表"}</b>`)}`, ["①", "②"], x.ans, `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; }); }
+        sl = stuOrder(E.items).map(([x], n) => { const c = choiceQ(`${box}${n + 1}. ${x.s.replace(E.w || "代表", `<b class="kw">${E.w || "代表"}</b>`)}`, ["①", "②"], x.ans, `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; }); }
       else if (E.type === "zyword") sl = E.items.map((it, n) => {
         /* 只考造詞：字和注音都給，用這個󠇡字造一󠇡個󠇡詞（老師意見：寫注音已經和「寫國字或注音」重󠇡複） */
         const lab = `${k}#${(typeof it !== "undefined" ? it : x)._no}：${it.c}（造詞）`;
@@ -2285,7 +2293,7 @@ function fillPickSlide(x, label, k) {
   const nzJi = t => x.zy ? t.replace(new RegExp(`[${x.nzc || "濟"}][\\u{E0100}-\\u{E01EF}]?`, "gu"), m => nz(m)) : t;
   parts.forEach((t, i) => { line.insertAdjacentHTML("beforeend", nzJi(t)); if (i < parts.length - 1) { const b = el("button", { type: "button", class: "fpb" }, "（　）"); b.onclick = () => sel(blanks.indexOf(b)); blanks.push(b); line.append(b); } });
   const sel = i => { cur = i; blanks.forEach((b, j) => b.classList.toggle("on", j === i)); };
-  const box = el("div", { class: "exbox fpopts" }); x.opts.forEach(o => { const c = el("button", { type: "button", class: "chip" }, show(o)); c.onclick = () => { const b = blanks[cur]; if (!b) return; b.dataset.v = o; b.innerHTML = `（${show(o)}）`; b.classList.remove("no"); const nx = blanks.findIndex(z => !z.dataset.v); sel(nx < 0 ? cur : nx); }; box.append(c); });
+  const box = el("div", { class: "exbox fpopts" }); (proj() ? x.opts : shuffle(x.opts)).forEach(o => { const c = el("button", { type: "button", class: "chip" }, show(o)); c.onclick = () => { const b = blanks[cur]; if (!b) return; b.dataset.v = o; b.innerHTML = `（${show(o)}）`; b.classList.remove("no"); const nx = blanks.findIndex(z => !z.dataset.v); sel(nx < 0 ? cur : nx); }; box.append(c); });
   const res = el("div", { class: "pres", "aria-live": "polite" });
   const ck = el("button", { type: "button", class: "btn solid" }, "檢查"); ck.onclick = () => { if (blanks.some(b => !b.dataset.v)) { res.innerHTML = '<span class="nomsg">還有空󠇡格沒有填。</span>'; return; }
     let bad = 0; blanks.forEach((b, i) => { const ok = b.dataset.v === x.ans[i]; b.classList.toggle("no", !ok); b.classList.toggle("ok", ok); if (!ok) bad++; });
