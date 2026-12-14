@@ -1497,3 +1497,47 @@ html.proj .wqpop .qn, .wqpop .qn { font-size: 1em !important; width: auto; min-w
 
 /* 詩歌：每一句換行，不縮排 */
 .para:has(.pbr) { text-indent: 0; }
+
+/* ── 學習地圖（參考三年級網站） ── */
+.slide.mapslide { font-size: clamp(15px, 3vh, 34px); }
+.mapslide .inner { gap: .45em; display: flex; flex-direction: column; }
+.mapbtn { font-size: 1em; }
+.msent { font-size: 1.35em; line-height: 2; padding: .2em .6em; background: #fff; color: #223; border-radius: 14px; border: 2px dashed #d5dfdd; }
+.msent.mlong { font-size: 1.1em; line-height: 1.9; }
+.mexp { font-size: 1.05em; background: #fffbe8; color: #223; border-radius: 14px; padding: .35em .8em; border: 2px solid #f0dd9a; display: flex; flex-direction: column; gap: .3em; }
+.mparts { display: flex; gap: .4em 1em; flex-wrap: wrap; }
+.mpart { display: flex; gap: .4em; align-items: center; }
+.mrule { font-size: 1.05em; font-weight: 600; color: #2f5d58; display: flex; align-items: center; gap: .4em; flex-wrap: wrap; }
+.mrule .pic { width: 2.2em; height: 2.2em; border-radius: 8px; }
+html.proj .mrule { color: #ffe9a8; }
+.mno { position: absolute; top: -.6em; left: -.4em; background: #d9822b; color: #fff; border-radius: 50%; width: 1.6em; height: 1.6em; display: grid; place-items: center; font-size: .85em; z-index: 1; }
+.mnm { font-size: 1.15em; font-weight: 700; }
+.mpg { font-size: .85em; color: #6b7b79; }
+/* 加上的詞語依種類標色：人時地事（藍）、形容動作句型（橘紅）、心情想法（綠） */
+.mcat { border-radius: 6px; padding: 0 .1em; font-weight: inherit; }
+.c-who, .c-when, .c-where, .c-what { background: #d7ecff; color: #14467a; box-shadow: inset 0 -4px 0 #3a86d6; }
+.c-adj, .c-act, .c-pat { background: #ffe0d2; color: #8a2a10; box-shadow: inset 0 -4px 0 #e0703a; }
+.c-feel, .c-think { background: #dff3dc; color: #1f5a22; box-shadow: inset 0 -4px 0 #4caf50; }
+.mtag { display: inline-block; font-size: .78em; padding: .02em .55em; border-radius: 999px; color: #fff; font-weight: 700; box-shadow: none; }
+.mtag.c-who, .mtag.c-when, .mtag.c-where, .mtag.c-what { background: #3a86d6; color: #fff; }
+.mtag.c-adj, .mtag.c-act, .mtag.c-pat { background: #e0703a; color: #fff; }
+.mtag.c-feel, .mtag.c-think { background: #3c9a52; color: #fff; }
+.mburg { display: flex; justify-content: center; gap: 1em; flex-wrap: wrap; }
+.mbcell { position: relative; display: flex; flex-direction: column; align-items: center; gap: .15em; padding: .6em .9em; font-size: 1.1em; border-radius: 16px; border: 2px dashed #c9d6d4; background: #fff; color: #223; opacity: .25; transition: .4s; width: 9.5em; text-align: center; }
+.mbcell.on { opacity: 1; border-style: solid; border-color: #2f7d76; box-shadow: 0 4px 0 #cfe3e0; }
+.mbcell .pic { width: 7em; height: 5.2em; }
+.mbw { font-size: 1.05em; font-weight: 700; color: #b5532c; }
+.mapply2 { align-self: center; } .mapply2 .pic { width: 7em; height: 5.2em; }
+.mwpic .pic { width: 100%; max-width: 12em; height: auto; }
+.mwho { display: flex; gap: .8em; flex-wrap: wrap; }
+.mwc { display: flex; flex-direction: column; align-items: center; font-size: .9em; } .mwc .pic { width: 3.6em; height: 2.7em; }
+.mcomic { display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: .6em; }
+.mpanel { position: relative; background: #fff; color: #223; border: 2px dashed #c9d6d4; border-radius: 14px; padding: .4em; display: flex; flex-direction: column; gap: .3em; opacity: .2; transition: .4s; }
+.mpanel.on { opacity: 1; border-style: solid; border-color: #2f7d76; }
+.mpanel .pic { width: 100%; height: auto; aspect-ratio: 4/3; }
+.mbub { font-size: .9em; line-height: 1.6; background: #fffbe8; border: 2px solid #f0dd9a; border-radius: 12px; padding: .2em .5em; }
+.mbub .btn { font-size: .8em; padding: .1em .5em; margin-left: .3em; }
+html:not(.proj) .mpanel .pic { aspect-ratio: auto; height: 6.5em; object-fit: contain; }
+html:not(.proj) .mcomic { grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); }
+html:not(.proj) .mbcell { font-size: .9em; width: 11em; padding: .4em .7em; }
+html:not(.proj) .mbcell .pic { width: 5.4em; height: 4em; }

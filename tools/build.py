@@ -25,7 +25,7 @@ IANSUI = os.path.join(FONTS, "Iansui_400Regular.ttf")
 BPMF = os.path.join(FONTS, "BpmfIansui_400Regular.ttf")
 DIST = ROOT   # GitHub Pages 直接從儲存庫根目錄發布
 OUT = os.path.join(DIST, "t") if TEST else DIST
-LESSON_IDS = ["8", "9", "10"]
+LESSON_IDS = ["8", "9", "10", "11", "12", "m4"]
 IVSR = re.compile("[\U000E0100-\U000E01EF]")
 
 def load_py(path, name):
@@ -139,7 +139,10 @@ def build_lesson(lid, key):
     D = annotate(L, rules)
     fix_zy(D, rules)
     # 課文
-    text = [x for x in open(os.path.join(PRIV, f"text{lid}.txt"), encoding="utf-8").read().split("\n") if x.strip()]
+    if L.get("kind") == "map":   # 學習地圖：沒有課文
+        text = []
+    else:
+        text = [x for x in open(os.path.join(PRIV, f"text{lid}.txt"), encoding="utf-8").read().split("\n") if x.strip()]
     words = [w["w"] for w in L["words"]]
     chars = {c["c"] for c in L["cards"]}
     # 標準筆畫（寫字判斷用）：tools/strokes/strokes.json，用 tools/strokes_add.py 從 hanzi-writer-data 加字
