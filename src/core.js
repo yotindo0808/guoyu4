@@ -295,7 +295,8 @@ function pickVoice() {
 if (HAS_TTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function stopSpeak() { if (HAS_TTS) speechSynthesis.cancel(); document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); if (window.CSS && CSS.highlights) CSS.highlights.delete("reading"); }
 /* 語音合成容易唸錯的破音字，用同音字代替（字數相同，不影響逐句標示） */
-const TTSFIX = [["比比皆是", "必必皆是"], ["嗯", "恩"], ["呢絨", "泥絨"]];
+/* 雲端語音對單獨一個「划」會唸成ㄏㄨㄚˋ（教育部辭典「划」只有ㄏㄨㄚˊ），改用同音的「滑」報讀 */
+const TTSFIX = [["比比皆是", "必必皆是"], ["嗯", "恩"], ["呢絨", "泥絨"], ["划", "滑"]];
 function speak(text, opt = {}) {
   if (!HAS_TTS || !text) return;
   speechSynthesis.cancel();

@@ -100,7 +100,12 @@ function revealBtn(container, fn, label = "公布答案") {
 }
 function tools(...btns) { const d = el("div", { class: "tools" }); btns.forEach(b => d.append(b)); return d; }
 
-function choiceQ(stem, opts, ans, label) {
+/* 學生作答時選項一󠇡律打亂（老師意見：答案不能每次都在同一󠇡個󠇡位置，也不能依序點選就過關）；
+   ①②、對／不󠇡對這類有固定順序的選項保持原樣 */
+const KEEP_ORDER = labels => labels.every(t => /^[\s]*(<[^>]+>)*[①-⑩]/.test(String(t)));
+function shufAns(opts, ans, keep) { if (proj() || keep || KEEP_ORDER(opts)) return [opts, ans]; const o = shuffle(opts.map((t, k) => k)); return [o.map(k => opts[k]), o.indexOf(ans)]; }
+function choiceQ(stem, opts, ans, label, keep) {
+  [opts, ans] = shufAns(opts, ans, keep);
   const id = qid(label || plainText(stem));
   const q = el("div", { class: "q qs" });
   q.append(el("div", { class: "stem" }, stem));
@@ -128,6 +133,7 @@ function choiceQ(stem, opts, ans, label) {
 }
 /* 小按鈕選擇題（字音字形、句子󠇡關係、○╳） */
 function pickRow(labels, ans, label, cls = "ab") {
+  [labels, ans] = shufAns(labels, ans, /\byn\b/.test(cls));
   const id = qid(label);
   const r = el("span", { class: "row2", style: "display:inline-flex" });
   const bs = labels.map((t, k) => { const b = el("button", { type: "button", class: cls }, t); b.onclick = () => {
@@ -290,7 +296,8 @@ function pickVoice() {
 if (HAS_TTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function stopSpeak() { if (HAS_TTS) speechSynthesis.cancel(); document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on")); if (window.CSS && CSS.highlights) CSS.highlights.delete("reading"); }
 /* 語音合成容易唸錯的破音字，用同音字代替（字數相同，不影響逐句標示） */
-const TTSFIX = [["比比皆是", "必必皆是"], ["嗯", "恩"], ["呢絨", "泥絨"]];
+/* 雲端語音對單獨一󠇡個󠇡「划」會唸成ㄏㄨㄚˋ（教育部辭典「划」只有ㄏㄨㄚˊ），改用同音的「滑」報讀 */
+const TTSFIX = [["比比皆是", "必必皆是"], ["嗯", "恩"], ["呢絨", "泥絨"], ["划", "滑"]];
 function speak(text, opt = {}) {
   if (!HAS_TTS || !text) return;
   speechSynthesis.cancel();
@@ -1353,6 +1360,8 @@ function knownHit(ch, word, wh) {
 
 /* ── 共用題型 ── */
 /* 選擇題（第一個󠇡選項是答案，出題時打亂順序） */
+/* 學生作答時題目順序打亂（對／不󠇡對、①② 這類固定選項的題目，避免答案有規律）；作答紀錄仍用原本題號 */
+function stuOrder(a) { const p = a.map((x, i) => [x, i]); return proj() ? p : shuffle(p); }
 function choiceShuf(stem, opts, label) { const o = shuffle(opts.map((t, k) => k)); return choiceQ(stem, o.map(k => opts[k]), o.indexOf(0), label); }
 /* 選擇題：選項可配圖；o.auto 題目出現時自動報讀；o.self 自讀挑戰（先按「我讀完了」才能聽） */
 function picQ(stem, opts, ans, label, o = {}) {
@@ -1859,6 +1868,7 @@ function towerSlide() {
 /* ══════════ 各分頁 ══════════ */
 const VIEWS = {
   text() {
+    if (L.kind === "map") return mapView();
     const T = tier(); const n = (L.text || []).length || 5;
     if (T === "proj") {
       const secs = [
@@ -1971,8 +1981,8 @@ const VIEWS = {
 
   words() {
     const T = tier(); const WD = L.words; const lk = {}; WD.forEach(w => lk[w.w] = w);
-    const judgeS = L.judge.map((x, i) => ynSlide(x.s.replace(x.w, `<b class="kw">${x.w}</b>`), x.ok, `情境判斷${i + 1}：${x.w}`));
-    const multiS = L.multi.items.map((x, i) => { const stem = el("div", { class: "stem big-line" }, x.s.replace(L.multi.w, `<b class="kw">${L.multi.w}</b>`)); const r = pickRow(L.multi.senses.map((t, k) => `${"①②"[k]} ${t}`), x.ans, `「${L.multi.w}」的意思󠇢${i + 1}`, "ab wide"); const s = slide("", sayRow(stem), stem, el("div", { class: "ynrow col" }, "")); s.querySelector(".ynrow").append(r); s.reveal = r.reveal; return s; });
+    const judgeS = stuOrder(L.judge).map(([x, i]) => ynSlide(x.s.replace(x.w, `<b class="kw">${x.w}</b>`), x.ok, `情境判斷${i + 1}：${x.w}`));
+    const multiS = stuOrder(L.multi.items).map(([x, i]) => { const stem = el("div", { class: "stem big-line" }, x.s.replace(L.multi.w, `<b class="kw">${L.multi.w}</b>`)); const r = pickRow(L.multi.senses.map((t, k) => `${"①②"[k]} ${t}`), x.ans, `「${L.multi.w}」的意思󠇢${i + 1}`, "ab wide"); const s = slide("", sayRow(stem), stem, el("div", { class: "ynrow col" }, "")); s.querySelector(".ynrow").append(r); s.reveal = r.reveal; return s; });
     const fillS = bankSlides(L.fillw.items, L.fillw.bank, "選詞填入");
     if (T === "proj") {
       const cards = WD.map(w => {
@@ -2144,6 +2154,7 @@ const VIEWS = {
 
   review() {
     const T = tier();
+    if (L.kind === "map" && T !== "base") return mapReview(T);
     /* 題庫抽題：每一󠇡大題有 pick 時，學生每次抽 pick 題；同一󠇢台平板先出還沒做過的題目，全部做過再重󠇡新輪（投影時全部顯示） */
     const drawItems = E => {
       const all = E.items.map((x, i) => Object.assign({ _no: i + 1 }, x));
@@ -2175,7 +2186,7 @@ const VIEWS = {
         const s = slide("exzy", kick(k), el("div", { class: "inst" }, "寫出「」裡注音的國字。"), stem, w); s.dataset.nofit = "1"; s.reveal = w.reveal; return s; });
       else if (E.type === "fix") sl = E.items.map(x => { const s = fixSlide(x); const kk = s.querySelector(".kicker"); if (kk) kk.textContent = k; return s; });
       else if (E.type === "mean") { const box = `<div class="exbox">${E.box.join("<br>")}</div>`;
-        sl = E.items.map((x, n) => { const c = choiceQ(`${box}${n + 1}. ${x.s.replace(E.w || "代表", `<b class="kw">${E.w || "代表"}</b>`)}`, ["①", "②"], x.ans, `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; }); }
+        sl = stuOrder(E.items).map(([x], n) => { const c = choiceQ(`${box}${n + 1}. ${x.s.replace(E.w || "代表", `<b class="kw">${E.w || "代表"}</b>`)}`, ["①", "②"], x.ans, `${k}#${(typeof it !== "undefined" ? it : x)._no}`); const s = slide("", kick(k), sayRow(c), c); s.reveal = c.reveal; return s; }); }
       else if (E.type === "zyword") sl = E.items.map((it, n) => {
         /* 只考造詞：字和注音都給，用這個󠇡字造一󠇡個󠇡詞（老師意見：寫注音已經和「寫國字或注音」重󠇡複） */
         const lab = `${k}#${(typeof it !== "undefined" ? it : x)._no}：${it.c}（造詞）`;
@@ -2280,10 +2291,10 @@ function sentsView() {
 function fillPickSlide(x, label, k) {
   const q = qid(label); const parts = x.s.split("{}"); const line = el("div", { class: "stem big-line fpline" }); const blanks = []; let cur = 0;
   const show = t => x.zy ? `<span class="ui zyk">${t}</span>` : nz(t);
-  const nzJi = t => x.zy ? t.replace(/濟[\u{E0100}-\u{E01EF}]?/gu, m => nz(m)) : t;
+  const nzJi = t => x.zy ? t.replace(new RegExp(`[${x.nzc || "濟"}][\\u{E0100}-\\u{E01EF}]?`, "gu"), m => nz(m)) : t;
   parts.forEach((t, i) => { line.insertAdjacentHTML("beforeend", nzJi(t)); if (i < parts.length - 1) { const b = el("button", { type: "button", class: "fpb" }, "（　）"); b.onclick = () => sel(blanks.indexOf(b)); blanks.push(b); line.append(b); } });
   const sel = i => { cur = i; blanks.forEach((b, j) => b.classList.toggle("on", j === i)); };
-  const box = el("div", { class: "exbox fpopts" }); x.opts.forEach(o => { const c = el("button", { type: "button", class: "chip" }, show(o)); c.onclick = () => { const b = blanks[cur]; if (!b) return; b.dataset.v = o; b.innerHTML = `（${show(o)}）`; b.classList.remove("no"); const nx = blanks.findIndex(z => !z.dataset.v); sel(nx < 0 ? cur : nx); }; box.append(c); });
+  const box = el("div", { class: "exbox fpopts" }); (proj() ? x.opts : shuffle(x.opts)).forEach(o => { const c = el("button", { type: "button", class: "chip" }, show(o)); c.onclick = () => { const b = blanks[cur]; if (!b) return; b.dataset.v = o; b.innerHTML = `（${show(o)}）`; b.classList.remove("no"); const nx = blanks.findIndex(z => !z.dataset.v); sel(nx < 0 ? cur : nx); }; box.append(c); });
   const res = el("div", { class: "pres", "aria-live": "polite" });
   const ck = el("button", { type: "button", class: "btn solid" }, "檢查"); ck.onclick = () => { if (blanks.some(b => !b.dataset.v)) { res.innerHTML = '<span class="nomsg">還有空󠇡格沒有填。</span>'; return; }
     let bad = 0; blanks.forEach((b, i) => { const ok = b.dataset.v === x.ans[i]; b.classList.toggle("no", !ok); b.classList.toggle("ok", ok); if (!ok) bad++; });
@@ -2343,6 +2354,125 @@ function cardOrderSlide(cards, label) {
   paint(); box.append(line, pool, tools(back), res);
   const s = slide("", kick("詞卡排句"), el("div", { class: "inst" }, "照順序按詞卡，排成一󠇡句話。排好後大聲唸一󠇡次。"), box);
   s.reveal = () => { seq = cards.map((c, k) => k); paint(); }; return s;
+}
+
+/* ══════════ 學習地圖（參考三年級網站：逐步揭示、重點標色；學生版加檢核題，寫作用六年級網站的分步驟鷹架）══════════ */
+const MCAT = { "人物": "who", "時間": "when", "地點": "where", "事件": "what", "形容": "adj", "動作": "act", "句型": "pat", "心情": "feel", "想法": "think" };
+/* 在句子󠇡裡把加上的詞語依類別標色；比對時略過多音字的選字符號 */
+function mapMark(s, add) {
+  const VS = /[\u{E0100}-\u{E01EF}]/u, g = [];
+  [...s].forEach(ch => { if (VS.test(ch) && g.length) g[g.length - 1] += ch; else g.push(ch); });
+  const P = g.map(x => x[0]).join(""), marks = [];
+  [...add].sort((a, b) => plainText(b[0]).length - plainText(a[0]).length).forEach(([k, c]) => {
+    const pk = plainText(k); let from = 0, at;
+    while ((at = P.indexOf(pk, from)) >= 0) { const a = at, b = at + pk.length; if (!marks.some(m => a < m.b && b > m.a)) marks.push({ a, b, c }); from = b; }
+  });
+  let out = "";
+  g.forEach((x, j) => { const st = marks.find(m => m.a === j); if (st) out += `<b class="mcat c-${MCAT[st.c] || "adj"}">`; out += x; if (marks.some(m => m.b === j + 1)) out += "</b>"; });
+  return out;
+}
+const mtag = c => `<span class="mtag c-${MCAT[c] || "adj"}">${c}</span>`;
+function mapView() {
+  const M = L.map, T = tier(), B = M.burger;
+  const mslide = (...a) => { const x = slide(...a); x.dataset.nofit = "1"; return x; };
+  const showBtn = (label, fn) => { const b = el("button", { type: "button", class: "btn solid mapbtn" }, label); b.onclick = () => { fn(); b.disabled = true; }; return b; };
+  /* 做漢堡：一󠇢層一󠇢層亮出來 */
+  const burgerSlide = () => {
+    const row = el("div", { class: "mburg" }); let k = 0;
+    const cells = B.map((b, i) => el("div", { class: "mbcell" }, `${pic(b.pic, b.part)}<span class="mno">${i + 1}</span><span class="mnm">${b.no}：${b.part}</span><span class="mbw">${b.what}</span><span class="mpg">${b.why}</span>`));
+    cells.forEach(c => row.append(c));
+    const nx = el("button", { type: "button", class: "btn solid mapbtn" }, "🍔 加上下一󠇢層");
+    nx.onclick = () => { if (k < cells.length) cells[k++].classList.add("on"); if (k >= cells.length) nx.disabled = true; };
+    if (!proj()) cells.forEach(c => c.classList.add("on"));   // 學生自己看：一󠇡次全部顯示
+    const s = mslide("mapslide", kick("寫作有方法──擴寫句子󠇡"), el("div", { class: "inst" }, "怎樣把意思󠇢簡單的短句，變成豐富、完整的長句？擴寫句子󠇡就像做漢堡。"), row, proj() ? tools(nx) : null);
+    s.reveal = () => { while (k < cells.length) nx.click(); }; return s;
+  };
+  /* 擴寫三步驟（課本例句）：先看上一󠇡步的句子󠇡，按 🔍 看這一󠇡步加了什麼 */
+  const E = M.expand;
+  const stepSlide = (st, i) => {
+    const prev = i ? E.steps[i - 1].s : E.base, b = B[i];
+    const sent = el("div", { class: "msent big-line" }, prev), exp = el("div", { class: "mexp", hidden: "" });
+    exp.innerHTML = (st.four ? `<div class="mparts">${st.four.map(([a, v]) => `<div class="mpart">${mtag(a)}<span>${v}</span></div>`).join("")}</div>` : "")
+      + `<div class="mparts">${st.add.map(([w, c]) => `<div class="mpart">${mtag(c)}<span>${w}</span></div>`).join("")}</div>`;
+    const btn = showBtn(`🔍 看${b.no}加了什麼`, () => { sent.innerHTML = mapMark(st.s, st.add); exp.hidden = false; });
+    const s = mslide("mapslide", kick(`${b.no}：加上「${b.what}」`), el("div", { class: "mrule" }, `${pic(b.pic, b.part)}${b.part}＝${b.what}（${b.why}）`), el("div", { class: "inst" }, i ? "這是上一󠇡步的句子󠇡：" : "原來的句子󠇡："), sayRow(sent), sent, tools(btn), exp);
+    s.reveal = () => btn.click(); return s;
+  };
+  const noteSlide = () => mslide("mapslide", kick("比一󠇢比：擴寫前、擴寫後"),
+    el("div", { class: "inst" }, "原來的句子󠇡："), el("div", { class: "msent" }, E.base),
+    el("div", { class: "inst" }, "擴寫以後："), el("div", { class: "msent mlong" }, mapMark(E.steps[2].s, E.steps.flatMap(x => x.add))),
+    el("div", { class: "mrule" }, `💡 ${E.note}`));
+  /* 我會運用：按「下一󠇡步」一󠇡步一󠇡步擴寫 */
+  const applySlide = (A, n) => {
+    const sent = el("div", { class: "msent big-line" }, A.base), lab = el("div", { class: "mrule" }, "原來的句子󠇡"); let k = 0; const all = [];
+    const nx = el("button", { type: "button", class: "btn solid mapbtn" }, "➕ 下一󠇡步");
+    nx.onclick = () => { if (k >= A.steps.length) return; const st = A.steps[k]; all.push(...st.add); sent.innerHTML = mapMark(st.s, all); lab.innerHTML = `${pic(B[k].pic, B[k].part)}${B[k].no}：加上「${B[k].what}」　${st.add.map(([, c]) => c).filter((c, i, a) => a.indexOf(c) === i).map(mtag).join("")}`; k++; if (k >= A.steps.length) nx.disabled = true; };
+    const s = mslide("mapslide", kick(`我會運用 ${n + 1}：「${A.base}」`), el("div", { class: "mapply2" }, pic(A.pic, "")), el("div", { class: "inst" }, proj() ? "想一󠇢想：可以加上什麼？說說看，再按「下一󠇡步」。" : "先想想看可以加上什麼，再按「下一󠇡步」看例子󠇡。"), lab, sayRow(sent), sent, tools(nx));
+    s.reveal = () => { while (k < A.steps.length) nx.click(); }; return s;
+  };
+  /* 動手擴寫（學生）：一󠇡步一󠇡步寫，上一󠇡步寫好的句子󠇡會帶到下一󠇡步；想法卡放進游標的位置 */
+  const pracSlides = (P, n) => { const tas = [];
+    return P.steps.map((st, i) => {
+      const b = B[i], w = writeBox(`動手擴寫${n + 1}：${P.base}（${b.no}）`), ta = w.querySelector("textarea"); ta.rows = 3; tas.push(ta);
+      const bank = el("div", { class: "bank ideas2" }); bank.append(el("span", { class: "ideai" }, "💡"));
+      st.ideas.forEach(t => { const c = el("button", { type: "button", class: "chip" }, t); c.onclick = () => { const a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a; ta.value = ta.value.slice(0, a) + t + ta.value.slice(z); ta.focus(); const p = a + t.length; ta.setSelectionRange(p, p); ta.onchange(); }; bank.append(c); });
+      const s = slide("", kick(`動手擴寫 ${n + 1}：${b.no}`), el("div", { class: "mrule" }, `${pic(b.pic, b.part)}加上「${b.what}」`),
+        el("div", { class: "inst" }, i ? "上一󠇡步寫好的句子󠇡已經放在下面。先按一󠇡下要加的位置，再按想法卡；也可以自己打、自己改。" : `原來的句子󠇡是「${P.base}」。先按一󠇡下要加的位置，再按想法卡；也可以自己打。`),
+        bank, w, el("div", { class: "selfck" }, ""), refBox(esc(st.ref)));
+      s.querySelector(".selfck").append(el("div", { class: "hint" }, "寫完檢查："), checklist(["句子󠇡的意思󠇢沒有改變", `有加上${b.what}`, "有標點符號"]));
+      s.onshow = () => { if (!ta.value.trim()) { ta.value = i ? (tas[i - 1].value.trim() || P.steps[i - 1].ref) : P.base; ta.onchange(); } };
+      return s; }); };
+  /* 認識書法家 */
+  const W = M.wang;
+  const wangSlide = () => { const t = el("div", { class: "stem big-line" }, W.intro); const who = el("div", { class: "mwho" }, W.who.map(([n, p]) => `<span class="mwc">${pic(p, n)}<b>${n}</b></span>`).join(""));
+    return mslide("mapslide", kick("認識書法家──王羲之"), splitBox([el("div", { class: "mwpic" }, pic("wang", "王羲之"))], [sayRow(t), t, el("div", { class: "inst" }, "故事裡的人物："), who])); };
+  const comicSlide = (ps, from) => { const g = el("div", { class: "mcomic" }); let k = 0;
+    const cells = ps.map((p, i) => { const c = el("div", { class: "mpanel" }, `<span class="mno">${from + i + 1}</span>${pic(p.pic, "")}<div class="mbub"><b>${p.who}：</b>${p.say}</div>`); c.querySelector(".mbub").append(sayBtn(`${plainText(p.who)}說：${plainText(p.say)}`, "唸")); g.append(c); return c; });
+    const nx = el("button", { type: "button", class: "btn solid mapbtn" }, "👉 下一󠇢格");
+    nx.onclick = () => { if (k < cells.length) cells[k++].classList.add("on"); if (k >= cells.length) nx.disabled = true; };
+    if (!proj()) cells.forEach(c => c.classList.add("on"));
+    const s = mslide("mapslide", kick(`王羲之的故事（${from + 1}～${from + ps.length}）`), g, proj() ? tools(nx) : null); s.reveal = () => { while (k < cells.length) nx.click(); }; return s; };
+  const comics = [comicSlide(W.panels.slice(0, 4), 0), comicSlide(W.panels.slice(4), 4)];
+  const qSlides = () => W.qs.map((x, i) => slide("", kick(`提問 ${i + 1}`), el("div", { class: "pq big" }, `<div class="pqi">${ICON_S}<span>${x.q}</span></div>`)));
+  const storySlide = () => proj() ? mslide("mapslide", kick("說說看：王羲之的故事"), el("div", { class: "frame" }, `<span class="flab">句框</span>${esc(W.story.frame)}`))
+    : frameSlide("說說看或寫寫看：王羲之的故事。", W.story.frame, W.story.ref, "說說王羲之的故事", W.story.ck);
+  const R = L.rvs || [], by = k => R.filter(x => x.sec === k && x.type === "choice");
+  const ck = x => { const c = choiceShuf(x.q, x.opts, `${x.k}：${x.q}`); const s = slide("", kick(x.k), sayRow(c), c); s.reveal = c.reveal; return s; };
+  if (T === "proj") return deck([
+    { name: "做漢堡", hint: "擴寫句子󠇡像做漢堡：麵包、肉片、青菜一󠇢層一󠇢層加上去。", slides: [burgerSlide()] },
+    { name: "擴寫三步驟", hint: "按 🔍 看每一󠇡步加了什麼，顏色代表加上的種類。", slides: [...E.steps.map(stepSlide), noteSlide()] },
+    { name: "我會運用", hint: "先請學生說說看可以加上什麼，再按「下一󠇡步」。", slides: M.apply.map(applySlide) },
+    { name: "認識書法家", hint: "按「下一󠇢格」一󠇢格一󠇢格看漫畫。", slides: [wangSlide(), ...comics] },
+    { name: "提問", slides: qSlides() },
+    { name: "說故事", hint: "用句框說說王羲之的故事。", slides: [storySlide()] },
+  ]);
+  if (T === "base") {
+    const bq = (L.rvb || []).map((x, i) => x.pics ? picSlide(x.q, x.pics, 0, `學習地圖#${i + 1}`, { auto: true }) : listenSlide(x.say, x.opts, 0, `學習地圖#${i + 1}`, { cls: "bigc", stem: el("div", { class: "stem" }, mk(x.q)) }));
+    return deck([
+      { name: "擴寫句子󠇡", hint: "看做漢堡的三個步驟，再聽題點選。", slides: [burgerSlide(), ...E.steps.map(stepSlide), M.apply[0] && applySlide(M.apply[0], 0), ...bq.slice(0, 6)].filter(Boolean) },
+      { name: "認識書法家", hint: "看漫畫，再聽題點選。", slides: [wangSlide(), ...comics, ...bq.slice(6)] },
+      { name: "完成", slides: [finishSlide()] },
+    ], { submit: true });
+  }
+  return deck([
+    { name: "擴寫三步驟", hint: "先看方法，再做題目。", slides: [burgerSlide(), ...E.steps.map(stepSlide), noteSlide(), ...by("擴寫方法").map(ck)] },
+    { name: "找出加了什麼", hint: "看例子󠇡，找出每一󠇡步加了什麼。", slides: [...M.apply.map(applySlide), ...by("找出加了什麼").map(ck)] },
+    { name: "動手擴寫", hint: "一󠇡步一󠇡步把短句寫長，上一󠇡步寫的會帶到下一󠇡步。", slides: M.practice.flatMap(pracSlides), seq: true },
+    { name: "認識書法家", hint: "看漫畫，回答問題，再說說王羲之的故事。", slides: [wangSlide(), ...comics, ...by("認識王羲之").map(ck), storySlide()] },
+    { name: "完成", slides: [finishSlide()] },
+  ], { submit: true });
+}
+/* 學習地圖的「練習」分頁（標準層）：依 sec 分小節，一󠇡頁一󠇢題 */
+function mapReview(T) {
+  const secs = [], bySec = {};
+  const put = (x, s) => { const n = x.sec || "練習"; if (!bySec[n]) { bySec[n] = []; secs.push({ name: n, slides: bySec[n] }); } bySec[n].push(s); };
+  L.rvs.forEach((x, i) => {
+    if (x.type === "choice") { const c = choiceShuf(x.q, x.opts, `${x.k}#${i + 1}：${x.q}`); const s = slide("", kick(x.k), sayRow(c), c); s.reveal = c.reveal; put(x, s); }
+    else if (x.type === "ord") { const s = cardOrderSlide(x.cards, `${x.k}：${x.cards.join("→")}`); const k = s.querySelector(".kicker"); if (k) k.textContent = x.k; const ins = s.querySelector(".inst"); if (ins) ins.textContent = "照擴寫的順序按卡片。"; put(x, s); }
+    else if (x.type === "own") { const w = writeBox(`${x.k}：${x.pat}`); w.querySelector("textarea").rows = 4; const s = slide("", kick(x.k), el("div", { class: "stem big-line" }, `${x.pat}。照「人時地事 → 形容、動作或句型 → 心情或想法」的順序寫。`), w, refBox(esc(x.ref))); put(x, s); }
+  });
+  if (T === "proj") return deck(secs);
+  return deck([...secs, { name: "完成", slides: [finishSlide()] }], { submit: true });
 }
 
 function zbHTML(rd, show) {
@@ -3143,7 +3273,7 @@ function tabLink(body) {
 }
 function tabB5(body) {
   const c = card("生字講義（B5）", "", "每課全部生字的講義，學生帶回家複習、上課當講義用。可以選注音框要空󠇡白或顯示。");
-  const sel = el("select", { class: "tsel" }); LIST.filter(([id]) => LESSONS[id]).forEach(([id, n]) => sel.append(el("option", { value: id }, n))); sel.value = LESSONS[cur.lesson] ? cur.lesson : sel.value;
+  const sel = el("select", { class: "tsel" }); LIST.filter(([id]) => LESSONS[id] && LESSONS[id].kind !== "map").forEach(([id, n]) => sel.append(el("option", { value: id }, n))); sel.value = LESSONS[cur.lesson] ? cur.lesson : sel.value;
   const go = el("button", { type: "button", class: "btn solid" }, "下載生字講義"); go.onclick = () => { L = LESSONS[sel.value]; openPrint(); };
   c.append(tools(sel, go)); body.append(c);
 }
@@ -3302,6 +3432,8 @@ function renderTabs(none) {
   TABS.forEach(([id, name, tip]) => {
     if (!tabAllowed(id)) return;
     const L0 = LESSONS[cur.lesson]; const notyet = L0 && L0.ready && !L0.ready.includes(id);
+    if (notyet && L0.kind === "map") return;   // 學習地圖只有兩個分頁
+    if (L0 && L0.tabNames && L0.tabNames[id]) name = L0.tabNames[id];
     const locked = tm && !tabOpen(cur.lesson, id), star = today.some(x => x.lesson === cur.lesson && x.tab === id);
     const a = el("a", { href: `#l${cur.lesson}-${id}`, title: notyet ? "製作中" : locked ? "老師還沒開放" : tip, class: notyet ? "notyet" : locked ? "locked" : (star ? "today" : "") }, (locked ? "🔒" : star ? "★" : "") + name);
     if (!none && id === cur.tab) a.setAttribute("aria-current", "page"); t.append(a);
