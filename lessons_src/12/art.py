@@ -94,3 +94,10 @@ ART["r_foot"] = svg(GROUND + '<path d="M60 104 Q56 80 64 60 Q70 46 82 50 Q92 56 
 ART["r_metal"] = svg(BELL(52, 60, 1.0, "#e8b93c") + HAMMER(110, 40, 1.3, -20), bg="#f3f6f8")
 ART["r_shell"] = svg('<g transform="translate(80,64)"><path d="M0 -40 Q40 -36 44 10 Q20 30 0 30 Q-20 30 -44 10 Q-40 -36 0 -40Z" fill="#f6c7a8" stroke="#d98b6a" stroke-width="3"/>' + "".join(f'<path d="M0 -36 L{x} 26" stroke="#d98b6a" stroke-width="2"/>' for x in (-30, -15, 0, 15, 30)) + '</g>', bg="#fdf3e0")
 ART["r_hit"] = svg('<g transform="translate(70,40) rotate(-35)"><rect x="-4" y="0" width="8" height="64" rx="3" fill="#a0724a"/></g><path d="M64 96 h50" stroke="#8a5a33" stroke-width="10" stroke-linecap="round"/><path d="M100 80 l6 -8 M110 84 l10 -4 M90 78 l0 -10" stroke="#e0453a" stroke-width="3"/>' + '<circle cx="54" cy="44" r="10" fill="#f6d2b0" stroke="#d9a77a" stroke-width="2"/>', bg=SKY)
+# 義賣：攤位上擺著物品，紅色愛心布條，旁邊有捐款箱
+ART["charity"] = svg(GROUND + '<rect x="20" y="66" width="104" height="38" fill="#c97a3a"/><rect x="20" y="62" width="104" height="6" fill="#a85f2a"/>'
+                     + '<rect x="18" y="14" width="108" height="22" rx="4" fill="#e0453a"/><path d="M66 20 q3 -5 6 0 q3 -5 6 0 q-6 8 -6 8 q0 0 -6 -8z" fill="#fff"/>'
+                     + '<rect x="22" y="36" width="4" height="30" fill="#8a5a33"/><rect x="118" y="36" width="4" height="30" fill="#8a5a33"/>'
+                     + '<rect x="32" y="50" width="16" height="12" fill="#5aa469"/><circle cx="62" cy="56" r="6" fill="#f2c14e"/><rect x="74" y="48" width="12" height="14" fill="#3a7bd5"/><path d="M96 62 l6 -12 l6 12z" fill="#f08cc0"/>'
+                     + '<rect x="132" y="80" width="20" height="24" fill="#fff" stroke="#e0453a" stroke-width="2"/><rect x="137" y="83" width="10" height="3" fill="#333"/><path d="M137 92 q2 -3 4 0 q2 -3 4 0 q-4 5 -4 5 q0 0 -4 -5z" fill="#e0453a"/>'
+                     + PERSON(70, 92, "#4a90d9", .9, 1, "wave"), bg=SKY)
