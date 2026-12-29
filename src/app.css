@@ -1541,3 +1541,9 @@ html:not(.proj) .mpanel .pic { aspect-ratio: auto; height: 6.5em; object-fit: co
 html:not(.proj) .mcomic { grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); }
 html:not(.proj) .mbcell { font-size: .9em; width: 11em; padding: .4em .7em; }
 html:not(.proj) .mbcell .pic { width: 5.4em; height: 4em; }
+
+/* 教師管理：紙本學習單下載表 */
+.b5t { border-collapse: collapse; margin: 8px 0; min-width: 60%; }
+.b5t th, .b5t td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; }
+.b5t th { background: rgba(255,255,255,.08); }
+.b5t a { color: var(--accent, #7fd3c4); font-weight: 700; }

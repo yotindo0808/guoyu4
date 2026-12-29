@@ -184,7 +184,9 @@ def main():
     views = open(os.path.join(S, "views4.js"), encoding="utf-8").read()
     UI = load_py(os.path.join(ROOT, "tools", "zyrules_ui.py"), "zyui").RULES
     core = zy.apply(core, UI); views = zy.apply(views, UI)   # 介面文字也照注音規則標讀音
-    head = f'const SEAL = {json.dumps(LOCK)}; const TESTBUILD = {"true" if TEST else "false"};\n'
+    SH = os.path.join(ROOT, "sheets", "index.json")   # 紙本學習單（tools/sheets4.py 產生）
+    sheets = json.load(open(SH, encoding="utf-8")) if os.path.exists(SH) else {}
+    head = f'const SEAL = {json.dumps(LOCK)}; const TESTBUILD = {"true" if TEST else "false"}; const SHEETS = {json.dumps(sheets, ensure_ascii=False)};\n'
     js = head + core.replace("/*__VIEWS__*/", views) + "\n" + open(os.path.join(S, "tts.js"), encoding="utf-8").read() + "\n" + open(os.path.join(S, "lock.js"), encoding="utf-8").read()
     css = open(os.path.join(S, "app.css"), encoding="utf-8").read() + "\n" + open(os.path.join(S, "lock.css"), encoding="utf-8").read()
     body = open(os.path.join(S, "body.html"), encoding="utf-8").read()

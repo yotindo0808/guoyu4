@@ -153,10 +153,45 @@ async function tabMsg(body) {
   } catch (e) { list.innerHTML = ""; list.append(el("p", { class: "hint" }, apiErr(e))); }
 }
 
-/* 紙本學習單：以網站學習頁面簡化，標準層與基礎層各一份，老師審查後才產出 */
+/* 紙本學習單：①詞語、字音字形、句型學習單（甲＝標準層、乙＝基礎層，各附教師版）②網站練習直接印成紙本 */
 tabB5 = function (body) {
-  const c = card("紙本學習單", "", "四年級的紙本學習單會依網站的學習頁面簡化，標準層和基礎層各做一份；內容審查通過後，會放在這裡下載。");
-  body.append(c);
+  const S = (typeof SHEETS === "object" && SHEETS) || {};
+  const ids = LIST.map(([id]) => id).filter(id => S[id]);
+  const c = card("詞語、字音字形、句型學習單", "", "依網站的練習簡化：甲是標準層、乙是基礎層，各有學生版和教師版（紅字答案）。紙張是 B5，用 Chrome 開啟 PDF 列印。");
+  if (!ids.length) { c.append(el("p", { class: "hint" }, "還沒有做好的學習單。")); body.append(c); }
+  else {
+    const sel = el("select", { class: "tsel" }); ids.forEach(id => sel.append(el("option", { value: id }, (LIST.find(x => x[0] === id) || [, id])[1])));
+    sel.value = S[cur.lesson] ? cur.lesson : ids[ids.length - 1];
+    const tb = el("div");
+    const NM = { words: "詞語", zx: "字音字形", jx: "句型" };
+    const paint = () => {
+      const M = S[sel.value] || {}; let h = '<table class="tbl b5t"><tr><th>學習單</th><th>甲（標準層）</th><th>乙（基礎層）</th></tr>';
+      ["words", "zx", "jx"].forEach(k => { if (!M[k]) return; const cell = t => M[k][t] ? `<a href="${M[k][t].s}" target="_blank" rel="noopener">學生版</a>　<a href="${M[k][t].t}" target="_blank" rel="noopener">教師版</a>` : "—"; h += `<tr><td>${NM[k]}</td><td>${cell("std")}</td><td>${cell("base")}</td></tr>`; });
+      tb.innerHTML = h + "</table>";
+    };
+    sel.onchange = paint; paint();
+    c.append(tools(sel), tb); body.append(c);
+  }
+  /* 網站練習印成紙本 */
+  const c2 = card("網站練習印成紙本", "", "把學生練習某一個分頁的題目排成紙本學習單。也可以在上課頁面切到「學生練習示範」，選好甲／乙和分頁，按上方的 🖨️。");
+  const ls = el("select", { class: "tsel" }); LIST.forEach(([id, n]) => ls.append(el("option", { value: id }, n))); ls.value = LESSONS[cur.lesson] || LIST.some(x => x[0] === cur.lesson) ? cur.lesson : (LIST[0] || [""])[0];
+  const ts = el("select", { class: "tsel" });
+  const fillTabs = () => { ts.innerHTML = ""; const meta = (LIST_META.find(x => x.id === ls.value) || {}); const isMap = String(ls.value).startsWith("m");
+    (isMap ? [["text", "學習地圖"], ["review", "練習"]] : TABS.map(t => [t[0], t[1]])).forEach(([id, n]) => ts.append(el("option", { value: id }, n))); };
+  ls.onchange = fillTabs; fillTabs();
+  const tr = el("select", { class: "tsel" }); [["std", "甲（標準層）"], ["base", "乙（基礎層）"]].forEach(([v, n]) => tr.append(el("option", { value: v }, n)));
+  const go = el("button", { type: "button", class: "btn solid" }, "🖨️ 開啟並列印"); const msg = el("p", { class: "hint", role: "status" });
+  go.onclick = () => {
+    document.documentElement.classList.remove("proj"); store("mode", "stu"); store("demotier", tr.value);
+    const want = `${ls.value}-${ts.value}`; msg.textContent = "載入中……";
+    if (location.hash === `#l${want}`) render(); else location.hash = `l${want}`;
+    let n = 0; const iv = setInterval(() => { n++;
+      if (page() === "lesson" && CUR && CUR.sections && L && L.id === ls.value && cur.tab === ts.value) { clearInterval(iv); setTimeout(() => printDeck(CUR), 300); }
+      else if (n > 60) clearInterval(iv); }, 250);
+  };
+  c2.append(tools(ls, ts, tr, go), msg,
+    el("p", { class: "hint" }, "列印視窗的紙張選 B5，勾選「背景圖形」。「注音與認字」只有乙；有些互動題（寫字、口說）印出來會變成空白格子，請學生寫在格子裡。"));
+  body.append(c2);
 };
 
 /* 著作權說明（測試版） */

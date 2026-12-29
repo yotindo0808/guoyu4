@@ -1,0 +1,34 @@
+{
+ "12": {
+  "words": {
+   "std": {
+    "s": "sheets/12/words_std.pdf",
+    "t": "sheets/12/words_std_teacher.pdf"
+   },
+   "base": {
+    "s": "sheets/12/words_base.pdf",
+    "t": "sheets/12/words_base_teacher.pdf"
+   }
+  },
+  "zx": {
+   "std": {
+    "s": "sheets/12/zx_std.pdf",
+    "t": "sheets/12/zx_std_teacher.pdf"
+   },
+   "base": {
+    "s": "sheets/12/zx_base.pdf",
+    "t": "sheets/12/zx_base_teacher.pdf"
+   }
+  },
+  "jx": {
+   "std": {
+    "s": "sheets/12/jx_std.pdf",
+    "t": "sheets/12/jx_std_teacher.pdf"
+   },
+   "base": {
+    "s": "sheets/12/jx_base.pdf",
+    "t": "sheets/12/jx_base_teacher.pdf"
+   }
+  }
+ }
+}

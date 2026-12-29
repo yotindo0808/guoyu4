@@ -573,14 +573,15 @@ function stopTimer() { if (TIMER) { clearInterval(TIMER.iv); TIMER.chip.remove()
 /* 列印：把目前分頁的所有卡片排成紙本學習單 */
 function printDeck(root) {
   const area = $("#printArea"); area.innerHTML = "";
-  area.append(el("h1", {}, `${plainText(L.no)}　${plainText(L.title)}｜${TABS.find(t => t[0] === cur.tab)[1]}<small>姓名：＿＿＿＿＿＿＿＿</small>`));
+  area.append(el("h1", {}, `${plainText(L.no)}　${plainText(L.title)}｜${(L.tabNames && L.tabNames[cur.tab]) || (TABS.find(t => t[0] === cur.tab) || [, ""])[1]}<small>姓名：＿＿＿＿＿＿＿＿</small>`));
   root.sections.forEach(s => {
     if (s.slides.every(x => x.classList.contains("finish"))) return;
     const sec = el("section"); sec.append(el("h2", {}, s.name + (s.hint ? `<small>${s.hint}</small>` : "")));
     s.slides.forEach((x, i) => {
       if (x.classList.contains("finish")) return;
       const c = x.firstChild.cloneNode(true);
-      c.querySelectorAll(".say, .hintbtn, .tipch, .hwr, .gcres, .tools, details, .only-proj, .menu").forEach(n => n.remove());
+      c.querySelectorAll(".say, .say-btn, .hintbtn, .tipch, .hwr, .gcres, .tools, details, .only-proj, .menu, .zkb, .unlockbtn, .lockw").forEach(n => n.remove());
+      c.querySelectorAll(".lockp").forEach(n => n.replaceWith(el("span", { class: "plock" }, "（請翻開課本讀這一段）")));
       c.querySelectorAll("canvas").forEach(n => n.replaceWith(el("div", { class: "pbox" })));
       c.querySelectorAll("textarea").forEach(n => n.replaceWith(el("div", { class: "plines" }, "<i></i><i></i>")));
       c.querySelectorAll("input.blank").forEach(n => n.replaceWith(el("span", { class: "blank" }, "　".repeat(Math.max(4, +n.size || 4)))));
@@ -2344,6 +2345,8 @@ function initToggles() {
   const big = (b) => { root.classList.toggle("big", b); setPressed($("#f-b"), $("#f-n"), b); store("big", b ? "1" : "0"); };
   $("#m-proj").onclick = () => mode(true); $("#m-stu").onclick = () => mode(false);
   const demo = t => { store("demotier", t); setPressed($("#d-b"), $("#d-a"), t === "base"); if (page() === "lesson") render(); };
+  /* 網站練習印成紙本：老師在「學生練習示範」選好課次、分頁、甲／乙，按 🖨️ */
+  $("#prt").onclick = () => { if (page() === "lesson" && CUR && CUR.sections) printDeck(CUR); };
   $("#d-a").onclick = () => demo("std"); $("#d-b").onclick = () => demo("base"); setPressed($("#d-b"), $("#d-a"), load("demotier") === "base");
   $("#z-on").onclick = () => zy(true); $("#z-off").onclick = () => zy(false);
   $("#f-b").onclick = () => big(true); $("#f-n").onclick = () => big(false);

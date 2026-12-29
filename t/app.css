@@ -1,7 +1,7 @@
 
 /* 版面構想：上方一列工具（課次、分頁、模式、注音、字級），下方一次只顯示一張卡片，用按鈕或左右鍵切換，盡量不必上下滑動 */
 /* 全站芫荽體：介面文字另存一份小字型；各課的芫荽體（--lf）與注音芫荽體（--zf）依課次子集，進入哪一課才載入 */
-@font-face { font-family: "IansuiUI"; src: url(fonts/ui.woff2?v=04f5208f) format("woff2"); font-display: block; }
+@font-face { font-family: "IansuiUI"; src: url(fonts/ui.woff2?v=8e7d858e) format("woff2"); font-display: block; }
 :root {
   --bg: #f4f1ea;            /* 米白紙色 */
   --paper: #fffdf8;
@@ -1541,6 +1541,12 @@ html:not(.proj) .mpanel .pic { aspect-ratio: auto; height: 6.5em; object-fit: co
 html:not(.proj) .mcomic { grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); }
 html:not(.proj) .mbcell { font-size: .9em; width: 11em; padding: .4em .7em; }
 html:not(.proj) .mbcell .pic { width: 5.4em; height: 4em; }
+
+/* 教師管理：紙本學習單下載表 */
+.b5t { border-collapse: collapse; margin: 8px 0; min-width: 60%; }
+.b5t th, .b5t td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; }
+.b5t th { background: rgba(255,255,255,.08); }
+.b5t a { color: var(--accent, #7fd3c4); font-weight: 700; }
 
 
 .lockp{display:block;padding:14px 18px;border:2px dashed #c9b28a;border-radius:12px;background:#fffaf0;color:#6b5a3a;line-height:1.8}
